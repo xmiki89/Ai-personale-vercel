@@ -6,7 +6,6 @@
 <meta name="color-scheme" content="light dark" />
 <link rel="icon" href="data:," />
 <title>La mia AI</title>
-<script src="https://accounts.google.com/gsi/client" async defer></script>
 <style>
   :root{
     --bg:#f7f7f8; --bg2:#ffffff; --surface:#ffffff; --surface2:#f0f0f2;
@@ -97,11 +96,21 @@
   .login-panel{margin:18px 0 6px;padding:18px;border:1px solid var(--border);border-radius:var(--radius);background:var(--surface);box-shadow:var(--shadow)}
   .login-panel h2{font-size:18px;margin:0 0 8px;letter-spacing:-.02em}
   .login-panel p{color:var(--muted);line-height:1.6;margin:0 0 14px;font-size:14.5px}
-  .login-panel .g-btn{min-height:44px;display:flex;justify-content:center}
+  .auth-tabs{display:flex;gap:8px;margin-bottom:14px}
+  .auth-tab{flex:1;border:1px solid var(--border);background:var(--surface2);color:var(--text);border-radius:999px;padding:10px;cursor:pointer;font-size:14px;font-weight:600}
+  .auth-tab.active{background:var(--accent);border-color:var(--accent);color:#fff}
+  .auth-field{margin-bottom:12px}
+  .auth-field label{display:block;font-size:13.5px;font-weight:600;margin-bottom:5px}
+  .auth-field input{width:100%;border:1px solid var(--border2);border-radius:12px;padding:11px 12px;background:var(--surface);color:var(--text);font-size:15px;outline:none}
+  .auth-field input:focus{border-color:var(--accent)}
+  .auth-submit{width:100%;min-height:44px;border:none;border-radius:999px;background:var(--accent);color:#fff;font-weight:700;cursor:pointer;font-size:15px}
+  .auth-submit:hover{background:var(--accent2)}
+  .auth-warning{font-size:13px;color:var(--warning);background:var(--surface2);border:1px solid var(--border);border-radius:10px;padding:10px 12px;line-height:1.5;margin-top:14px}
+  .auth-switch{font-size:13.5px;color:var(--muted);margin-top:12px;text-align:center}
+  .auth-switch button{border:none;background:none;color:var(--accent);cursor:pointer;font-weight:700;padding:0;min-height:0}
   .login-status{font-size:13px;color:var(--muted);margin-top:12px;line-height:1.5}
   .login-status.error{color:var(--danger)}
   .user-chip{display:none;align-items:center;gap:8px;border:1px solid var(--border);background:var(--surface);border-radius:999px;padding:4px 8px 4px 4px;font-size:13px;max-width:220px}
-  .user-chip img{width:28px;height:28px;border-radius:50%;object-fit:cover}
   .user-chip span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .user-chip.show{display:inline-flex}
 </style>
@@ -112,9 +121,9 @@
     <div class="avatar" aria-hidden="true">✦</div>
     <div class="title-block">
       <strong>La mia AI</strong>
-      <div class="status"><span class="dot" id="statusDot"></span><span id="statusText">Bloccata · accedi con Google</span></div>
+      <div class="status"><span class="dot" id="statusDot"></span><span id="statusText">Bloccata · registrati o accedi</span></div>
     </div>
-    <span class="user-chip" id="userChip"><img id="userAvatar" alt="" referrerpolicy="no-referrer" /><span id="userName"></span></span>
+    <span class="user-chip" id="userChip"><span id="userName"></span></span>
     <button class="icon-btn" id="logoutBtn" type="button" title="Esci" style="display:none">Esci</button>
     <button class="icon-btn" id="newChatBtn" type="button" title="Nuova chat">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg>
@@ -126,13 +135,29 @@
 <main class="wrap">
   <div id="chat" aria-live="polite">
     <section class="welcome" id="welcome">
-      <h1>Ciao Ferdik,<br><span>come posso aiutarti?</span></h1>
+      <h1 id="welcomeTitle">Ciao,<br><span>come posso aiutarti?</span></h1>
       <p>Sono la tua AI personale, simile a Muse: posso aiutarti a scrivere, studiare, organizzare idee, riassumere testi, trovare soluzioni e ragionare insieme a te. Scrivi in italiano, ti rispondo in italiano.</p>
-      <section class="login-panel" id="loginPanel" aria-label="Accesso con Google">
-        <h2>Accedi con Google per usare l'app</h2>
-        <p>Per usare questa AI devi accedere con il tuo account Google. Senza accesso la chat resta bloccata e non viene inviato nessun messaggio. Non devi inserire nessuna chiave API.</p>
-        <div class="g-btn" id="googleSignInBtn"></div>
-        <div class="login-status" id="loginStatus">Caricamento del pulsante di accesso…</div>
+      <section class="login-panel" id="loginPanel" aria-label="Registrazione e accesso">
+        <h2 id="authTitle">Registrati per usare l'app</h2>
+        <p id="authIntro">Crea un nome e una password per usare questa AI. Senza registrazione o accesso la chat resta bloccata e non viene inviato nessun messaggio. Non devi inserire nessuna chiave API.</p>
+        <div class="auth-tabs" role="tablist">
+          <button class="auth-tab active" id="tabRegister" type="button">Registrati</button>
+          <button class="auth-tab" id="tabLogin" type="button">Accedi</button>
+        </div>
+        <form id="authForm">
+          <div class="auth-field">
+            <label for="authName">Nome</label>
+            <input id="authName" type="text" autocomplete="username" placeholder="Il tuo nome" maxlength="50" />
+          </div>
+          <div class="auth-field">
+            <label for="authPassword">Password</label>
+            <input id="authPassword" type="password" autocomplete="current-password" placeholder="Almeno 4 caratteri" />
+          </div>
+          <button class="auth-submit" id="authSubmit" type="submit">Registrati</button>
+        </form>
+        <div class="login-status" id="loginStatus"></div>
+        <div class="auth-switch" id="authSwitch">Hai già un account? <button type="button" id="authSwitchBtn">Accedi</button></div>
+        <div class="auth-warning">Registrazione semplice, salvata solo in questo browser/dispositivo: non è un account sicuro sul server. La password è salvata in chiaro in questo browser, quindi non usare una password che usi altrove. Chiunque abbia il link può registrarsi e usare la quota Gemini.</div>
       </section>
       <div class="chips" id="chips">
         <button class="chip" type="button" disabled>Aiutami a scrivere un'email gentile</button>
@@ -146,33 +171,33 @@
 
   <div class="composer-wrap">
     <form class="composer" id="form">
-      <textarea id="input" rows="1" placeholder="Accedi con Google per scrivere…" aria-label="Scrivi un messaggio" disabled></textarea>
+      <textarea id="input" rows="1" placeholder="Registrati o accedi per scrivere…" aria-label="Scrivi un messaggio" disabled></textarea>
       <button class="send" id="sendBtn" type="submit" aria-label="Invia messaggio" disabled>
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
       </button>
     </form>
-    <div class="hint">Accesso con Google obbligatorio. La tua AI usa Google Gemini (gemini-2.5-flash). Può sbagliare: verifica le informazioni importanti.</div>
+    <div class="hint">Registrazione semplice salvata solo in questo browser. La tua AI usa Google Gemini (gemini-2.5-flash). Può sbagliare: verifica le informazioni importanti.</div>
   </div>
 </main>
 
 <script>
 (function(){
-  // Versione Vercel con accesso obbligatorio con Google.
+  // Versione Vercel con registrazione semplice locale.
   // NESSUNA chiave API nel browser e nessun codice di sblocco.
   // La chiave Gemini vive solo come variabile d'ambiente sul server
   // Vercel (GEMINI_API_KEY) e non compare mai in questo file.
-  // Il browser chiama solo /api/chat con i messaggi e con l'idToken
-  // Google, che vive SOLO in memoria in questa scheda: non viene
-  // mai salvato in localStorage/sessionStorage e non viene mai
-  // mostrato in chiaro. Il server verifica l'idToken con Google
-  // prima di chiamare Gemini. Il GOOGLE_CLIENT_ID pubblico arriva
-  // da /api/config (solo quello, nessun segreto).
+  // Il browser chiama solo /api/chat con i messaggi.
+  // Registrazione semplice: nome e password sono salvati SOLO in
+  // localStorage di questo browser (chiave lamiaai_user, JSON
+  // {name, password}) e NON sono un account sicuro sul server.
+  // La sessione (chi è loggato ora) vive solo in memoria in questa
+  // scheda: con Esci o chiudendo la pagina bisogna accedere di nuovo,
+  // mentre l'account registrato resta salvato in localStorage.
   var history = []; // {role:'user'|'model', text}
   var busy = false;
-  var idToken = null; // solo in memoria, mai salvato
-  var googleUser = null; // {name, email, picture} — mai il token
-  var googleClientId = "";
-  var googleReady = false;
+  var currentUser = null; // nome dell'utente loggato, solo in memoria in questa scheda
+  var STORAGE_KEY = "lamiaai_user"; // localStorage: JSON {name, password}
+  var authMode = "register"; // "register" | "login"
 
   var chatEl = document.getElementById('chat');
   var welcomeEl = document.getElementById('welcome');
@@ -183,122 +208,127 @@
   var statusDot = document.getElementById('statusDot');
   var loginPanel = document.getElementById('loginPanel');
   var loginStatus = document.getElementById('loginStatus');
-  var googleBtnEl = document.getElementById('googleSignInBtn');
+  var authTitle = document.getElementById('authTitle');
+  var authIntro = document.getElementById('authIntro');
+  var authForm = document.getElementById('authForm');
+  var authName = document.getElementById('authName');
+  var authPassword = document.getElementById('authPassword');
+  var authSubmit = document.getElementById('authSubmit');
+  var tabRegister = document.getElementById('tabRegister');
+  var tabLogin = document.getElementById('tabLogin');
+  var authSwitchBtn = document.getElementById('authSwitchBtn');
+  var authSwitch = document.getElementById('authSwitch');
+  var welcomeTitle = document.getElementById('welcomeTitle');
   var userChip = document.getElementById('userChip');
-  var userAvatar = document.getElementById('userAvatar');
   var userName = document.getElementById('userName');
   var logoutBtn = document.getElementById('logoutBtn');
 
+  function getSavedUser(){
+    try {
+      var raw = localStorage.getItem(STORAGE_KEY);
+      if(!raw) return null;
+      var u = JSON.parse(raw);
+      if(!u || typeof u.name !== "string" || typeof u.password !== "string") return null;
+      if(!u.name.trim() || !u.password) return null;
+      return { name: u.name.trim(), password: u.password };
+    } catch(e){ return null; }
+  }
+  function saveUser(name, password){
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({ name: name, password: password }));
+  }
+  function setAuthStatus(msg, isError){
+    if(loginStatus){ loginStatus.textContent = msg || ""; loginStatus.classList.toggle("error", !!isError); }
+  }
+  function showAuthMode(mode){
+    authMode = mode;
+    var isRegister = mode === "register";
+    if(tabRegister) tabRegister.classList.toggle("active", isRegister);
+    if(tabLogin) tabLogin.classList.toggle("active", !isRegister);
+    if(authTitle) authTitle.textContent = isRegister ? "Registrati per usare l'app" : "Accedi";
+    if(authIntro) authIntro.textContent = isRegister
+      ? "Crea un nome e una password per usare questa AI. Senza registrazione o accesso la chat resta bloccata e non viene inviato nessun messaggio. Non devi inserire nessuna chiave API."
+      : "Inserisci il nome e la password con cui ti sei registrato in questo browser.";
+    if(authSubmit) authSubmit.textContent = isRegister ? "Registrati" : "Accedi";
+    if(authSwitch) authSwitch.innerHTML = isRegister
+      ? 'Hai già un account? <button type="button" id="authSwitchBtn">Accedi</button>'
+      : 'Non hai un account? <button type="button" id="authSwitchBtn">Registrati</button>';
+    var btn = document.getElementById('authSwitchBtn');
+    if(btn) btn.addEventListener('click', function(){ setAuthStatus(""); showAuthMode(isRegister ? "login" : "register"); });
+    setAuthStatus("");
+    if(authName) authName.focus();
+  }
   function setLockedUI(reason){
-    idToken = null; googleUser = null;
+    currentUser = null;
     input.disabled = true; sendBtn.disabled = true;
-    input.placeholder = "Accedi con Google per scrivere…";
+    input.placeholder = "Registrati o accedi per scrivere…";
     document.querySelectorAll('.chip').forEach(function(c){ c.disabled = true; });
     if(loginPanel) loginPanel.style.display = "block";
     if(userChip) userChip.classList.remove("show");
     if(logoutBtn) logoutBtn.style.display = "none";
-    if(statusText) statusText.textContent = "Bloccata · accedi con Google";
+    if(statusText) statusText.textContent = "Bloccata · registrati o accedi";
     if(statusDot) statusDot.style.background = "var(--warning)";
-    if(reason && loginStatus){ loginStatus.textContent = reason; loginStatus.classList.add("error"); }
+    if(welcomeTitle) welcomeTitle.innerHTML = 'Ciao,<br><span>come posso aiutarti?</span>';
+    if(reason) setAuthStatus(reason, true);
   }
   function setUnlockedUI(){
     input.disabled = false; sendBtn.disabled = false;
     input.placeholder = "Scrivi un messaggio alla tua AI…";
     document.querySelectorAll('.chip').forEach(function(c){ c.disabled = false; });
     if(loginPanel) loginPanel.style.display = "none";
-    if(statusText) statusText.textContent = "Accesso effettuato · Gemini";
+    var name = currentUser || "";
+    if(welcomeTitle) welcomeTitle.innerHTML = 'Benvenuto, ' + escapeHtml(name) + ',<br><span>come posso aiutarti?</span>';
+    if(statusText) statusText.textContent = "Benvenuto, " + name + " · Gemini";
     if(statusDot) statusDot.style.background = "var(--success)";
-    if(googleUser){
-      if(userName) userName.textContent = googleUser.name || googleUser.email || "Account Google";
-      if(userAvatar && googleUser.picture){ userAvatar.src = googleUser.picture; userAvatar.alt = ""; }
-      if(userChip) userChip.classList.add("show");
-      if(logoutBtn) logoutBtn.style.display = "";
-    }
+    if(userName) userName.textContent = name;
+    if(userChip) userChip.classList.add("show");
+    if(logoutBtn) logoutBtn.style.display = "";
     input.focus();
   }
-  function decodeJwtPayload(token){
-    try {
-      var parts = token.split(".");
-      if(parts.length !== 3) return null;
-      var b64 = parts[1].replace(/-/g, "+").replace(/_/g, "/");
-      while(b64.length % 4) b64 += "=";
-      var json = decodeURIComponent(atob(b64).split("").map(function(c){
-        return "%" + ("00" + c.charCodeAt(0).toString(16)).slice(-2);
-      }).join(""));
-      return JSON.parse(json);
-    } catch(e){ return null; }
-  }
-  function handleCredentialResponse(response){
-    var token = response && response.credential ? String(response.credential) : "";
-    if(!token){ setLockedUI("Accesso non riuscito. Riprova con il pulsante Accedi con Google."); return; }
-    var payload = decodeJwtPayload(token);
-    if(!payload || !payload.email){
-      setLockedUI("Accesso Google non valido. Riprova.");
+  function handleAuthSubmit(e){
+    if(e) e.preventDefault();
+    var name = (authName.value || "").trim();
+    var password = authPassword.value || "";
+    if(!name){ setAuthStatus("Inserisci un nome.", true); return; }
+    if(password.length < 4){ setAuthStatus("La password deve avere almeno 4 caratteri.", true); return; }
+    if(authMode === "register"){
+      saveUser(name, password);
+      currentUser = name;
+      setAuthStatus("");
+      setUnlockedUI();
       return;
     }
-    // Il token resta SOLO in memoria in questa scheda.
-    idToken = token;
-    googleUser = { name: payload.name || "", email: payload.email, picture: payload.picture || "" };
-    if(loginStatus){ loginStatus.textContent = ""; loginStatus.classList.remove("error"); }
+    // Login: confronta con l'account salvato in localStorage.
+    var saved = getSavedUser();
+    if(!saved){
+      setAuthStatus("Nessun account registrato in questo browser. Registrati prima.", true);
+      showAuthMode("register");
+      return;
+    }
+    if(saved.name !== name || saved.password !== password){
+      setAuthStatus("Nome o password sbagliati. Riprova.", true);
+      return;
+    }
+    currentUser = saved.name;
+    setAuthStatus("");
     setUnlockedUI();
   }
-  function initGoogleSignIn(){
-    if(googleReady || !window.google || !window.google.accounts || !window.google.accounts.id) return;
-    if(!googleClientId) return;
-    try {
-      window.google.accounts.id.initialize({
-        client_id: googleClientId,
-        callback: handleCredentialResponse,
-        auto_select: false,
-        cancel_on_tap_outside: true
-      });
-      window.google.accounts.id.renderButton(googleBtnEl, {
-        theme: "outline", size: "large", text: "signin_with", shape: "rectangular", width: 320
-      });
-      googleReady = true;
-      if(loginStatus){ loginStatus.textContent = "Premi il pulsante per accedere con il tuo account Google."; loginStatus.classList.remove("error"); }
-    } catch(e){
-      if(loginStatus){ loginStatus.textContent = "Non riesco a caricare il pulsante di accesso Google. Ricarica la pagina."; loginStatus.classList.add("error"); }
-    }
-  }
-  async function loadGoogleConfig(){
-    try {
-      var res = await fetch("/api/config");
-      var data = null;
-      try { data = await res.json(); } catch(e){}
-      googleClientId = (data && data.clientId) ? String(data.clientId) : "";
-      if(!googleClientId){
-        if(loginStatus){ loginStatus.textContent = "Login Google non configurato: manca GOOGLE_CLIENT_ID su Vercel. Impostalo su Vercel e fai Redeploy."; loginStatus.classList.add("error"); }
-        return;
-      }
-      // Attendi che lo script Google Identity Services sia caricato.
-      var tries = 0;
-      var timer = setInterval(function(){
-        tries++;
-        if(window.google && window.google.accounts && window.google.accounts.id){
-          clearInterval(timer);
-          initGoogleSignIn();
-        } else if(tries > 50){
-          clearInterval(timer);
-          if(loginStatus){ loginStatus.textContent = "Non riesco a caricare Google Identity Services. Controlla la connessione e ricarica la pagina."; loginStatus.classList.add("error"); }
-        }
-      }, 100);
-    } catch(e){
-      if(loginStatus){ loginStatus.textContent = "Non riesco a contattare il server per il login Google. Riprova tra poco."; loginStatus.classList.add("error"); }
-    }
-  }
   function logout(){
-    try {
-      if(window.google && window.google.accounts && window.google.accounts.id){
-        window.google.accounts.id.disableAutoSelect();
-      }
-    } catch(e){}
     history = [];
     chatEl.querySelectorAll('.msg').forEach(function(m){ m.remove(); });
     if(welcomeEl){ welcomeEl.style.display = "block"; chatEl.prepend(welcomeEl); }
+    if(authPassword) authPassword.value = "";
     setLockedUI();
-    if(loginStatus){ loginStatus.textContent = "Sei uscito. Accedi di nuovo con Google per usare l'app."; loginStatus.classList.remove("error"); }
-    if(googleReady) initGoogleSignIn();
+    // L'account resta salvato in localStorage: al prossimo accesso
+    // mostra il login (con il nome già pronto) invece della registrazione.
+    var saved = getSavedUser();
+    if(saved){
+      showAuthMode("login");
+      if(authName) authName.value = saved.name;
+      setAuthStatus("Sei uscito. Accedi di nuovo per usare l'app.");
+    } else {
+      showAuthMode("register");
+      setAuthStatus("Sei uscito. Registrati o accedi per usare l'app.");
+    }
   }
   if(logoutBtn) logoutBtn.addEventListener('click', logout);
 
@@ -357,15 +387,10 @@
   function removeTyping(){ var t=document.getElementById('typingRow'); if(t) t.remove(); }
 
   async function callServer(){
-    if(!idToken){
-      var lockErr = new Error("Devi accedere con Google per usare l'app.");
-      lockErr.status = 401; lockErr.apiMsg = "Devi accedere con Google per usare l'app.";
-      throw lockErr;
-    }
     var res = await fetch("/api/chat", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ messages: history, idToken: idToken })
+      body: JSON.stringify({ messages: history })
     });
     var data = null;
     try { data = await res.json(); } catch(e){}
@@ -382,8 +407,8 @@
 
   async function sendMessage(text){
     if(busy) return;
-    if(!idToken){
-      addMessage("ai", "**Accedi con Google per usare l'app**\n\nPremi il pulsante Accedi con Google qui sopra.", true);
+    if(!currentUser){
+      addMessage("ai", "**Registrati o accedi per usare l'app**\n\nCompila il modulo di registrazione o di accesso qui sopra.", true);
       return;
     }
     var clean = (text || "").trim();
@@ -402,12 +427,12 @@
       if(err.status === 429){ history.pop(); }
       if(err.status === 401){
         history.pop();
-        setLockedUI("Accesso Google scaduto o non valido. Accedi di nuovo con Google.");
+        setLockedUI("Accesso non valido. Accedi di nuovo.");
       }
       var detail = err.apiMsg || err.message || "Errore del server.";
       addMessage("ai", "**Non sono riuscita a rispondere**\n\n" + detail, true);
     } finally {
-      busy = false; sendBtn.disabled = !idToken; if(idToken) input.focus();
+      busy = false; sendBtn.disabled = !currentUser; if(currentUser) input.focus();
     }
   }
 
@@ -430,12 +455,24 @@
     history = [];
     chatEl.querySelectorAll('.msg').forEach(function(m){ m.remove(); });
     if(welcomeEl){ welcomeEl.style.display = "block"; chatEl.prepend(welcomeEl); }
-    if(idToken) input.focus();
+    if(currentUser) input.focus();
   });
 
-  // Stato iniziale: app bloccata finché non si accede con Google.
+  // Stato iniziale: app bloccata finché non ci si registra o si accede.
+  // Se c'è già un account salvato in questo browser, mostra il login,
+  // altrimenti mostra la registrazione.
+  if(tabRegister) tabRegister.addEventListener('click', function(){ showAuthMode("register"); });
+  if(tabLogin) tabLogin.addEventListener('click', function(){ showAuthMode("login"); });
+  if(authSwitchBtn) authSwitchBtn.addEventListener('click', function(){ showAuthMode("login"); });
+  if(authForm) authForm.addEventListener('submit', handleAuthSubmit);
   setLockedUI();
-  loadGoogleConfig();
+  var saved0 = getSavedUser();
+  if(saved0){
+    showAuthMode("login");
+    if(authName) authName.value = saved0.name;
+  } else {
+    showAuthMode("register");
+  }
 })();
 </script>
 </body>

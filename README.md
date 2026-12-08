@@ -1,113 +1,122 @@
-# La mia AI — versione Vercel con accesso Google obbligatorio
+# La mia AI — versione Vercel con registrazione semplice
 
 Chat personale in italiano, simile a Muse, che usa Google Gemini
 (gemini-2.5-flash, con fallback automatico a gemini-2.5-flash-lite).
 
-**Come funziona, in breve:** quando si apre l'app bisogna accedere
-con il proprio account Google, altrimenti la chat resta bloccata e
-non viene inviato nessun messaggio. Dopo l'accesso con Google la
-chat si sblocca. Non bisogna inserire nessuna chiave API nel browser:
-la chiave Gemini è salvata solo come variabile d'ambiente su Vercel,
-il browser chiama solo `/api/chat` sul sito Vercel e il server
-verifica il token Google prima di chiamare Gemini.
+**Come funziona, in breve:** quando si apre l'app bisogna
+registrarsi (nome e password) o accedere con i dati salvati in
+questo browser, altrimenti la chat resta bloccata e non viene
+inviato nessun messaggio. Dopo la registrazione o l'accesso la
+chat si sblocca e dice "Benvenuto, \<nome\>". Non bisogna inserire
+nessuna chiave API nel browser: la chiave Gemini è salvata solo
+come variabile d'ambiente su Vercel, il browser chiama solo
+`/api/chat` sul sito Vercel.
+
+**Non c'è più nessun login Google:** non serve `GOOGLE_CLIENT_ID`
+e non serve Google Cloud Console. Serve solo `GEMINI_API_KEY`
+su Vercel (vedi sotto).
 
 ## File in questa cartella
 
-- `index.html` — l'app: grafica, cronologia, suggerimenti, nuova chat
-  e accesso con Google (Google Identity Services). Non contiene
-  nessuna chiave API, nessun Client ID e nessun segreto. Il token
-  ID Google resta solo in memoria in questa scheda del browser, non
-  viene mai salvato e non viene mai mostrato in chiaro. Chiama solo
-  `/api/chat` e `/api/config` sul tuo sito Vercel.
-- `api/chat.js` — funzione serverless Vercel (Node). Prima verifica
-  l'idToken Google con Google (`tokeninfo`): controlla che `aud`
-  sia il `GOOGLE_CLIENT_ID` configurato su Vercel, che il token
-  non sia scaduto e che ci sia un'email. Se manca, è invalido o
-  scaduto risponde 401 in italiano, senza chiamare Gemini. Se è
-  valido, chiama Gemini con `GEMINI_API_KEY` da `process.env` e
-  risponde solo con il testo, in JSON `{ text }`.
-- `api/config.js` — funzione serverless Vercel (Node). Restituisce
-  solo il `GOOGLE_CLIENT_ID` pubblico letto da `process.env`, per
-  inizializzare il pulsante "Accedi con Google" nel browser. Non
-  restituisce mai `GEMINI_API_KEY` o altri segreti.
+- `index.html` — l'app: grafica, cronologia, suggerimenti, nuova
+  chat e registrazione/accesso semplice. Non contiene nessuna
+  chiave API e nessun segreto. Nome e password sono salvati solo
+  in `localStorage` di questo browser (chiave `lamiaai_user`,
+  JSON `{name, password}`). La sessione (chi è loggato ora) vive
+  solo in memoria in questa scheda: con **Esci** o chiudendo la
+  pagina bisogna accedere di nuovo, mentre l'account registrato
+  resta salvato in `localStorage` per il prossimo login.
+- `api/chat.js` — funzione serverless Vercel (Node). Accetta solo
+  `{ messages }`, chiama Gemini con `GEMINI_API_KEY` da
+  `process.env` e risponde solo con il testo, in JSON `{ text }`.
+  Non verifica nessun token e non controlla nessuna registrazione:
+  la registrazione avviene solo nel browser.
 - `vercel.json` — configurazione minima per il deploy su Vercel.
+- `api/config.js` — **eliminato**: serviva solo a dare al browser
+  il `GOOGLE_CLIENT_ID` per il login Google, che non c'è più.
+
+## Registrazione e accesso — come funziona
+
+1. **Prima volta (nessun account in questo browser):** l'app
+   mostra la scheda **Registrati**. Inserisci un nome e una
+   password di almeno 4 caratteri e premi **Registrati**: nome
+   e password vengono salvati in `localStorage` (chiave
+   `lamiaai_user`) e la chat si sblocca subito, con
+   "Benvenuto, \<nome\>" e il tuo nome in alto con il pulsante
+   **Esci**.
+2. **Volte dopo (account già salvato):** l'app mostra la scheda
+   **Accedi**, con il nome già pronto. Inserisci la password
+   e premi **Accedi**: se nome e password corrispondono a quelli
+   salvati, la chat si sblocca e dice "Benvenuto, \<nome\>".
+   Se sono sbagliati, compare l'errore "Nome o password
+   sbagliati. Riprova."
+3. **Esci:** riblocca l'app e cancella la sessione in memoria.
+   L'account registrato resta salvato in `localStorage`, quindi
+   al prossimo accesso basta fare login.
+4. **Registrarsi di nuovo** con un nome diverso sovrascrive
+   l'account salvato in questo browser.
+
+## Sicurezza — leggi prima di condividere il link
+
+- La registrazione è **semplice e locale, non è un account
+  sicuro sul server**: nome e password sono salvati in chiaro
+  in `localStorage` di questo browser, quindi non usare una
+  password che usi altrove. Chiunque abbia il link può
+  registrarsi e usare la quota Gemini di Ferdik.
+- La chiave Gemini **non è** nel codice e **non è** nel repo:
+  sta solo su Vercel. Non metterla mai in `index.html`, in
+  `api/chat.js` o in un file `.env` caricato su GitHub.
+- Il server non controlla chi chiama `/api/chat`: chiunque
+  abbia il link può usare l'app (e la quota Gemini).
+- Se rigeneri la chiave Gemini, aggiorna `GEMINI_API_KEY` su
+  Vercel e fai Redeploy.
 
 ## Cosa serve prima di iniziare
 
-1. **Una nuova chiave Gemini** da Google AI Studio:
-   https://aistudio.google.com/apikey
-   - Clicca **Create API key** e copiala.
-   - **Rigenerane una nuova**: la chiave vecchia è stata incollata
-     in chat in passato, quindi non va più usata. Quella nuova
-     **non va mai incollata in chat, nel codice o nel repo GitHub**.
-2. **Un OAuth Client ID Google** per il login, creato in Google
-   Cloud Console (vedi passo 1 sotto).
+**Solo una nuova chiave Gemini** da Google AI Studio:
+https://aistudio.google.com/apikey
 
-## Passo 1 — Crea l'OAuth Client ID in Google Cloud Console
+- Clicca **Create API key** e copiala.
+- **Rigenerane una nuova**: la chiave vecchia è stata incollata
+  in chat in passato, quindi non va più usata. Quella nuova
+  **non va mai incollata in chat, nel codice o nel repo GitHub**.
+- Non serve nessun OAuth Client ID e nessuna configurazione
+  su Google Cloud Console.
 
-1. Vai su https://console.cloud.google.com/apis/credentials
-   e accedi con lo stesso account Google che usi per Gemini.
-2. Se non hai ancora un progetto, creane uno (per esempio
-   "La mia AI") e selezionalo.
-3. Clicca **Create Credentials → OAuth client ID**.
-   - Se ti chiede di configurare la schermata di consenso OAuth,
-     falla prima: tipo di utente **External**, nome app
-     "La mia AI", email di supporto la tua, poi salva.
-   - **Application type: Web application**
-   - Nome: per esempio "La mia AI - Web"
-   - **Authorized JavaScript origins** — aggiungi il dominio
-     Vercel del sito. Se non conosci ancora l'indirizzo esatto,
-     metti per ora quello che userai, per esempio:
-     ```
-     https://ai-personale-vercel.vercel.app
-     ```
-     Dopo il primo deploy su Vercel, torna qui e aggiungi
-     l'indirizzo reale del sito (quello `.vercel.app` che ti
-     dà Vercel), se è diverso. Senza l'origine giusta il
-     pulsante "Accedi con Google" non funziona.
-   - **Authorized redirect URIs: non serve aggiungerne** per
-     Google Identity Services con il pulsante in questa app.
-4. Clicca **Create** e copia il **Client ID** che ti mostra
-   (inizia con numeri e finisce con
-   `.apps.googleusercontent.com`). Quello è pubblico, ma **non
-   scriverlo mai nel codice o nel repo**: va solo su Vercel,
-   nel passo 3, come variabile `GOOGLE_CLIENT_ID`.
-   - Il **Client secret** che vedi accanto **non serve** per
-     questa app e non va mai usato nel browser: non copiarlo
-     da nessuna parte.
+## Passo 1 — Metti questi file su GitHub
 
-## Passo 2 — Metti questi file su GitHub, in un repo NUOVO
+Il repo è già `xmiki89/Ai-personale-vercel` (branch `main`).
 
 **Non sovrascrivere il repo `xmiki89/Ai-personale` di GitHub Pages:**
 quella versione è diversa e se sostituisci il suo `index.html` con
 questo, il sito GitHub Pages smette di funzionare, perché questa
-versione chiama `/api/chat` e `/api/config`, che su GitHub Pages
-non esistono.
+versione chiama `/api/chat`, che su GitHub Pages non esiste.
 
-Crea invece un **nuovo repo pubblico** (per esempio
-`Ai-personale-vercel`) e carica questi file:
+Carica/aggiorna in `Ai-personale-vercel`:
 
 - `index.html` (in radice)
-- `api/chat.js` (crea la cartella `api/` nel repo, se non c'è)
-- `api/config.js` (nella stessa cartella `api/`)
+- `api/chat.js` (nella cartella `api/`)
 - `vercel.json`
+- `README.md`
+- **Elimina `api/config.js` dal repo**, se c'è: non serve più.
 
-> ⚠️ **Mai** scrivere `GEMINI_API_KEY`, `GOOGLE_CLIENT_ID` (o i
-> loro valori) in nessun file del repo. Vanno solo su Vercel,
-> nel passo 3.
+> ⚠️ **Mai** scrivere `GEMINI_API_KEY` (o il suo valore) in
+> nessun file del repo. Va solo su Vercel, nel passo 2.
 
-## Passo 3 — Importa il repo in Vercel e imposta le variabili
+## Passo 2 — Importa il repo in Vercel e imposta la variabile
 
 1. Vai su https://vercel.com e accedi con GitHub (account `xmiki89`).
 2. Clicca **Add New… → Project**.
-3. Cerca e scegli il **nuovo repo**, clicca **Import**.
-4. **Non premere ancora Deploy.** Prima imposta le variabili:
+3. Cerca e scegli il repo `Ai-personale-vercel`, clicca **Import**.
+   Se il progetto esiste già, vai invece nel progetto e fai un
+   nuovo deploy dopo il push su GitHub.
+4. **Non premere ancora Deploy.** Prima imposta la variabile:
    - In **Environment Variables** aggiungi:
-     - Nome: `GOOGLE_CLIENT_ID`
-       Valore: il Client ID copiato al passo 1
      - Nome: `GEMINI_API_KEY`
        Valore: la nuova chiave Gemini appena creata
    - Lascia gli Environment su **Production** (va bene così).
+   - **Non serve più `GOOGLE_CLIENT_ID`**: se era impostata,
+     puoi rimuoverla da Vercel.
 5. Clicca **Deploy** e aspetta che finisca.
 
 Vercel ti darà un indirizzo tipo:
@@ -116,44 +125,28 @@ Vercel ti darà un indirizzo tipo:
 https://ai-personale-vercel.vercel.app
 ```
 
-6. **Controlla l'origine:** se l'indirizzo reale è diverso da
-   quello messo al passo 1, torna in Google Cloud Console →
-   Credentials → il tuo OAuth Client ID e aggiungilo in
-   **Authorized JavaScript origins**, poi fai **Redeploy** su
-   Vercel (Deployments → ⋯ → Redeploy) se hai cambiato qualcosa.
-
-## Passo 4 — Prova l'app
+## Passo 3 — Prova l'app
 
 1. Apri l'indirizzo `.vercel.app`.
-2. L'app si apre **bloccata**: vedi solo il messaggio e il
-   pulsante **Accedi con Google**. Casella di scrittura e
-   suggerimenti sono disattivati.
-3. Premi **Accedi con Google**, scegli il tuo account Google
-   e conferma.
-4. In alto vedi nome/email del tuo account Google e il pulsante
-   **Esci**. La chat si sblocca: scrivi un messaggio e ricevi
-   la risposta.
-5. Con **Esci** (o chiudendo/ricaricando la pagina) l'app si
-   riblocca e bisogna accedere di nuovo.
+2. L'app si apre **bloccata**: vedi il modulo di registrazione
+   (nome e password). Casella di scrittura e suggerimenti sono
+   disattivati.
+3. Registrati con un nome e una password (almeno 4 caratteri).
+   La chat si sblocca e in alto leggi "Benvenuto, \<nome\>".
+4. Scrivi un messaggio e ricevi la risposta.
+5. Con **Esci** l'app si riblocca; per rientrare fai login con
+   lo stesso nome e la stessa password.
 
 ## Se qualcosa non va
 
-- **Non compare il pulsante Accedi con Google / "Login Google
-  non configurato"** — manca `GOOGLE_CLIENT_ID` su Vercel.
-  Aggiungilo e fai **Redeploy**: le variabili nuove valgono
-  solo dopo un nuovo deploy.
-- **Il pulsante Google dà errore di origine / "The given origin
-  is not allowed"** — il dominio Vercel non è in **Authorized
-  JavaScript origins** nel Client ID. Aggiungi l'indirizzo
-  esatto `.vercel.app` in Google Cloud Console, poi riprova.
-- **"Devi accedere con Google" / errore 401 dopo l'accesso** —
-  il token Google è scaduto o non è valido per questa app.
-  Esci e accedi di nuovo con Google. Se succede sempre,
-  controlla che `GOOGLE_CLIENT_ID` su Vercel sia uguale a
-  quello del Client ID in Google Cloud Console.
 - **"Il server non è configurato: manca GEMINI_API_KEY"** —
   manca la variabile d'ambiente su Vercel. Aggiungila e fai
   **Redeploy**.
+- **"Nome o password sbagliati"** — stai usando nome o password
+  diversi da quelli salvati in questo browser. Controlla le
+  maiuscole, oppure registrati di nuovo (sovrascrive l'account
+  salvato in questo browser). Se hai cambiato browser o
+  dispositivo, l'account non c'è: devi registrarti di nuovo lì.
 - **"Limite gratuito raggiunto" / errore 429** — hai raggiunto
   il limite giornaliero gratuito di Gemini. Aspetta e riprova
   più tardi.
@@ -162,25 +155,6 @@ https://ai-personale-vercel.vercel.app
   aggiorna `GEMINI_API_KEY` su Vercel, poi Redeploy.
 - **La pagina Vercel dà 404** — controlla che `index.html` sia
   nella radice del repo e che il deploy sia finito.
-
-## Sicurezza — leggi prima di condividere il link
-
-- La chiave Gemini **non è** nel codice e **non è** nel repo:
-  sta solo su Vercel. Non metterla mai in `index.html`, in
-  `api/chat.js`, in `api/config.js` o in un file `.env` caricato
-  su GitHub.
-- Il `GOOGLE_CLIENT_ID` **non è** nel codice: sta solo su Vercel
-  e viene letto dal server tramite `/api/config`. Non scriverlo
-  in nessun file del repo.
-- Il token ID Google resta **solo in memoria** nella scheda del
-  browser e non viene mai salvato né mostrato. Il server lo
-  verifica con Google a ogni messaggio.
-- **Chiunque ha un account Google e il link può accedere e usare
-  la quota gratuita di Gemini di Ferdik.** Questa versione non
-  limita gli accessi a un solo account: il login serve a far
-  accedere solo persone con un account Google, non a scegliere
-  chi può entrare. Se in futuro vuoi limitare l'uso solo al tuo
-  account, bisognerà aggiungere un controllo sull'email
-  autorizzata in `api/chat.js`.
-- Se rigeneri la chiave Gemini, aggiorna `GEMINI_API_KEY` su
-  Vercel e fai Redeploy.
+- **Vedi ancora il login Google** — stai guardando una vecchia
+  versione: fai Redeploy su Vercel dopo il push dei file nuovi
+  ed elimina `api/config.js` dal repo.

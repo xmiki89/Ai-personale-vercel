@@ -1,24 +1,24 @@
 // Funzione serverless Vercel per "La mia AI" di Ferdik.
 //
-// Versione con accesso obbligatorio con Google: l'app nel browser
-// non può chiamare Gemini senza un idToken Google valido.
+// Versione aperta con registrazione semplice solo nel browser:
+// il browser NON invia nessun token al server. La registrazione
+// (nome e password) vive solo in localStorage del browser e non
+// viene verificata qui: il server accetta solo i messaggi.
 // La chiave Gemini vive SOLO qui, come variabile d'ambiente su Vercel
 // (GEMINI_API_KEY) e non compare mai nel codice del browser, nel repo
-// GitHub o nelle risposte. Anche GOOGLE_CLIENT_ID è letto solo da
-// process.env: è l'identificatore pubblico del client OAuth, ma non
-// va mai scritto nel codice.
+// GitHub o nelle risposte.
 //
 // Contratto:
 //   POST /api/chat
-//   body JSON: { messages: [{ role: "user" | "model", text: string }], idToken: string }
-//   - prima verifica l'idToken con Google (tokeninfo), controlla che
-//     aud sia GOOGLE_CLIENT_ID, che non sia scaduto e che ci sia email.
-//   - se il token manca, è invalido o scaduto: 401 in italiano,
-//     senza chiamare Gemini.
-//   - se è valido: risponde 200 { text: "..." } con la risposta di Gemini.
-//   - se GEMINI_API_KEY o GOOGLE_CLIENT_ID mancano su Vercel: 500 con
-//     un errore in italiano che dice di impostarli su Vercel, senza
-//     mai restituire chiavi o token.
+//   body JSON: { messages: [{ role: "user" | "model", text: string }] }
+//   - risponde 200 { text: "..." } con la risposta di Gemini.
+//   - se GEMINI_API_KEY manca su Vercel: 500 con un errore in
+//     italiano che dice di impostarla su Vercel, senza mai
+//     restituire la chiave.
+//
+// ATTENZIONE: chiunque abbia il link può chiamare questa API e
+// usare la quota Gemini di Ferdik. La registrazione nel browser
+// non è una protezione del server.
 
 const SYSTEM =
   "Sei La mia AI, un assistente personale amichevole e capace, simile a Muse. " +
@@ -94,61 +94,6 @@ async function callGemini(apiKey, model, contents) {
   return text;
 }
 
-async function verifyGoogleIdToken(idToken, expectedClientId) {
-  // Verifica con Google: non fidarsi mai di un token solo perché
-  // è arrivato dal browser. tokeninfo controlla firma, scadenza
-  // e destinatario (aud) lato Google.
-  const url =
-    "https://oauth2.googleapis.com/tokeninfo?id_token=" +
-    encodeURIComponent(idToken);
-  let res;
-  try {
-    res = await fetch(url);
-  } catch (_) {
-    const err = new Error("Verifica Google non riuscita.");
-    err.status = 401;
-    return { ok: false, error: err };
-  }
-  let data = null;
-  try {
-    data = await res.json();
-  } catch (_) {}
-  if (!res.ok || !data) {
-    const err = new Error("Accesso Google non valido o scaduto. Accedi di nuovo con Google.");
-    err.status = 401;
-    return { ok: false, error: err };
-  }
-  // aud deve essere esattamente il Client ID configurato su Vercel.
-  if (!data.aud || data.aud !== expectedClientId) {
-    const err = new Error("Accesso Google non valido per questa app. Accedi di nuovo con Google.");
-    err.status = 401;
-    return { ok: false, error: err };
-  }
-  // iss deve essere Google.
-  if (
-    data.iss !== "accounts.google.com" &&
-    data.iss !== "https://accounts.google.com"
-  ) {
-    const err = new Error("Accesso Google non valido. Accedi di nuovo con Google.");
-    err.status = 401;
-    return { ok: false, error: err };
-  }
-  // exp è in secondi: deve essere nel futuro.
-  const exp = Number(data.exp || 0);
-  if (!exp || exp * 1000 <= Date.now()) {
-    const err = new Error("Accesso Google scaduto. Accedi di nuovo con Google.");
-    err.status = 401;
-    return { ok: false, error: err };
-  }
-  // Deve esserci un'email associata all'account Google.
-  if (!data.email) {
-    const err = new Error("Accesso Google non valido: manca l'email dell'account. Accedi di nuovo con Google.");
-    err.status = 401;
-    return { ok: false, error: err };
-  }
-  return { ok: true, email: data.email };
-}
-
 export default async function handler(req, res) {
   if (req.method !== "POST") {
     res.setHeader("Allow", "POST");
@@ -156,14 +101,6 @@ export default async function handler(req, res) {
   }
 
   const apiKey = process.env.GEMINI_API_KEY;
-  const googleClientId = process.env.GOOGLE_CLIENT_ID;
-
-  if (!googleClientId) {
-    return res.status(500).json({
-      error:
-        "Il server non è configurato: manca la variabile d'ambiente GOOGLE_CLIENT_ID su Vercel. Impostala su Vercel e fai Redeploy.",
-    });
-  }
 
   if (!apiKey) {
     return res.status(500).json({
@@ -182,22 +119,8 @@ export default async function handler(req, res) {
   }
   if (!body || typeof body !== "object") body = {};
 
-  // 1) Accesso Google obbligatorio, prima di qualsiasi chiamata a Gemini.
-  const idToken =
-    typeof body.idToken === "string" ? body.idToken.trim() : "";
-  if (!idToken) {
-    return res.status(401).json({
-      error:
-        "Devi accedere con Google per usare l'app. Accedi con Google e riprova.",
-    });
-  }
-
-  const verification = await verifyGoogleIdToken(idToken, googleClientId);
-  if (!verification.ok) {
-    return res.status(401).json({ error: verification.error.message });
-  }
-
-  // 2) Solo con un token Google valido si chiama Gemini.
+  // Nessuna verifica di accesso qui: la registrazione semplice
+  // avviene solo nel browser. Si chiama Gemini direttamente.
   const messages = Array.isArray(body.messages) ? body.messages : [];
 
   const contents = messages
