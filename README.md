@@ -33,6 +33,14 @@ su Vercel (vedi sotto).
   nessuna registrazione: la registrazione avviene solo nel browser.
   Se c'è una foto allegata, la passa a Gemini come `inlineData`
   nell'ultimo messaggio utente.
+- `api/edit-image.js` — funzione serverless Vercel (Node) per
+  modificare davvero una foto. Accetta
+  `{ image, prompt, userName }`, chiama Gemini Nano Banana
+  (`gemini-nano-banana-2.1`, fallback `gemini-2.5-flash-image`)
+  con `responseModalities: ["TEXT", "IMAGE"]` e restituisce
+  `{ text, image: { data, mimeType } }` con la foto modificata.
+  Se il modello non restituisce un'immagine, risponde con un
+  errore in italiano, senza inventare un'immagine.
 - `vercel.json` — configurazione minima per il deploy su Vercel.
 - `api/config.js` — **eliminato**: serviva solo a dare al browser
   il `GOOGLE_CLIENT_ID` per il login Google, che non c'è più.
@@ -82,12 +90,44 @@ su Vercel (vedi sotto).
    0.85, per non superare i limiti di Gemini/Vercel. Dopo
    l'invio l'allegato si cancella.
 
-**Importante:** Gemini può **descrivere la foto e dare
+**Importante:** con **Invia**, Gemini **descrive la foto e dà
 suggerimenti di modifica**, ma **non restituisce una foto
 modificata**: l'AI risponde sempre solo con testo. Le modifiche
 con il + (ruota, specchia, filtri) avvengono solo nel browser,
 prima dell'invio, e non cambiano il file originale sul
 dispositivo.
+
+## Modificare una foto con l'AI (restituisce la foto modificata)
+
+1. Carica una foto con il **+** come sopra, e modificala
+   nell'anteprima se vuoi (ruota, specchia, filtri).
+2. Scrivi nel campo di testo **cosa vuoi cambiare**, per
+   esempio "rendila in bianco e nero", "togli lo sfondo" o
+   "rendila più luminosa". Se lasci il campo vuoto, l'AI
+   migliora la foto in generale: mantiene il soggetto e la
+   rende più bella e nitida.
+3. Premi il pulsante **✦ Modifica con l'AI** nell'anteprima.
+   Mentre aspetti vedi "Sto modificando la foto…".
+4. Quando è pronta, la **foto modificata compare grande in
+   chat**, insieme a un eventuale testo dell'AI. Sotto la foto
+   ci sono due pulsanti:
+   - **Scarica foto** — scarica la foto modificata sul
+     dispositivo (file `foto-modificata.png`).
+   - **Usa come nuova foto** — rimette la foto modificata
+     come allegato, così puoi modificarla di nuovo con
+     l'AI (per esempio con un'altra istruzione).
+5. L'invio normale con **Invia** resta come prima: descrive
+   la foto e risponde con testo, senza restituire una foto.
+
+**Limiti:** la modifica la fa l'AI (Gemini Nano Banana 2.1,
+con fallback a Nano Banana originale): i risultati possono
+variare, a volte l'AI non restituisce un'immagine e allora
+l'app mostra un errore in italiano e ti invita a riprovare
+con un'istruzione più semplice. Le foto grandi vengono
+ridimensionate a max 1024 px prima dell'invio, e le immagini
+generate includono una filigrana invisibile SynthID di Google.
+L'editing può richiedere più tempo di una risposta di testo:
+aspetta che finisca prima di inviare altro.
 
 ## Sicurezza — leggi prima di condividere il link
 
@@ -129,6 +169,7 @@ Carica/aggiorna in `Ai-personale-vercel`:
 
 - `index.html` (in radice)
 - `api/chat.js` (nella cartella `api/`)
+- `api/edit-image.js` (nella cartella `api/`)
 - `vercel.json`
 - `README.md`
 - **Elimina `api/config.js` dal repo**, se c'è: non serve più.
@@ -170,7 +211,10 @@ https://ai-personale-vercel.vercel.app
 5. Per una foto: premi **+**, modificala nell'anteprima se vuoi
    (ruota, specchia, filtri), scrivi una domanda oppure invia
    solo la foto. L'AI ti descrive la foto e ti suggerisce come
-   modificarla, ma risponde solo con testo.
+   modificarla. Per farti restituire la foto modificata, scrivi
+   cosa cambiare e premi **✦ Modifica con l'AI** nell'anteprima:
+   la foto modificata compare in chat, con **Scarica foto** e
+   **Usa come nuova foto**.
 6. Con **Esci** l'app si riblocca; per rientrare fai login con
    lo stesso nome e la stessa password.
 
@@ -190,6 +234,15 @@ https://ai-personale-vercel.vercel.app
 - **"La chiave Gemini non è stata accettata"** — la chiave è
   scaduta o revocata. Creane una nuova su Google AI Studio e
   aggiorna `GEMINI_API_KEY` su Vercel, poi Redeploy.
+- **"L'AI non è riuscita a restituire una foto modificata"** —
+  il modello ha risposto senza un'immagine. Riprova con
+  un'istruzione più semplice (per esempio "rendila più
+  luminosa") o con un'altra foto. L'allegato resta, quindi
+  non devi ricaricare la foto.
+- **"La foto da modificare non è valida"** — il file non è
+  un'immagine JPG/PNG valida o è troppo grande. Prova con
+  una foto più piccola: l'app la ridimensiona comunque a
+  max 1024 px prima dell'invio.
 - **"La foto allegata non è valida"** — il file non è un'immagine
   JPG/PNG valida o è troppo grande. Prova con una foto più
   piccola: l'app la ridimensiona comunque a max 1024 px prima

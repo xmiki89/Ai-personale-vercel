@@ -104,6 +104,15 @@
   .attach-tools button:hover{border-color:var(--accent);color:var(--accent)}
   .attach-tools button.active{background:var(--accent);border-color:var(--accent);color:#fff}
   .attach-tools button.danger{color:var(--danger)}
+  .attach-tools button.edit-ai{background:var(--accent);border-color:var(--accent);color:#fff}
+  .attach-tools button.edit-ai:hover{background:var(--accent2);color:#fff}
+  .attach-tools button.edit-ai:disabled{opacity:.45;cursor:not-allowed}
+  .edited-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+  .edited-actions button{border:1px solid var(--border);background:var(--surface2);color:var(--text);border-radius:999px;padding:8px 12px;cursor:pointer;font-size:13.5px;font-weight:600;min-height:38px}
+  .edited-actions button:hover{border-color:var(--accent);color:var(--accent)}
+  .edited-actions button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+  .edited-actions button.primary:hover{background:var(--accent2);color:#fff}
+  .msg .bubble img.edited-img{max-height:420px;object-fit:contain}
   .msg .bubble img{max-width:100%;border-radius:12px;display:block;margin-bottom:8px}
   .hint{text-align:center;color:var(--muted2);font-size:12px;margin-top:8px;line-height:1.4;padding:0 8px}
   .login-panel{margin:18px 0 6px;padding:18px;border:1px solid var(--border);border-radius:var(--radius);background:var(--surface);box-shadow:var(--shadow)}
@@ -149,7 +158,7 @@
   <div id="chat" aria-live="polite">
     <section class="welcome" id="welcome">
       <h1 id="welcomeTitle">Ciao,<br><span>come posso aiutarti?</span></h1>
-      <p>Sono la tua AI personale, simile a Muse: posso aiutarti a scrivere, studiare, organizzare idee, riassumere testi, trovare soluzioni e ragionare insieme a te. Scrivi in italiano, ti rispondo in italiano. Puoi anche caricare una foto con il pulsante + e chiedermi che cosa c'è nella foto o come modificarla: ti rispondo con una descrizione e suggerimenti, non posso restituirti una foto modificata.</p>
+      <p>Sono la tua AI personale, simile a Muse: posso aiutarti a scrivere, studiare, organizzare idee, riassumere testi, trovare soluzioni e ragionare insieme a te. Scrivi in italiano, ti rispondo in italiano. Puoi anche caricare una foto con il pulsante +: con Invia te la descrivo, con <b>✦ Modifica con l'AI</b> la modifico davvero e ti restituisco la foto modificata.</p>
       <section class="login-panel" id="loginPanel" aria-label="Registrazione e accesso">
         <h2 id="authTitle">Registrati per usare l'app</h2>
         <p id="authIntro">Crea un nome e una password per usare questa AI. Senza registrazione o accesso la chat resta bloccata e non viene inviato nessun messaggio. Non devi inserire nessuna chiave API.</p>
@@ -193,6 +202,7 @@
         <button type="button" class="filter-btn" data-filter="bw">Bianco e nero</button>
         <button type="button" class="filter-btn" data-filter="sepia">Seppia</button>
         <button type="button" id="resetBtn">Reimposta</button>
+        <button type="button" class="edit-ai" id="editImageBtn">✦ Modifica con l'AI</button>
         <button type="button" class="danger" id="removeAttachBtn">Rimuovi foto</button>
       </div>
     </div>
@@ -204,7 +214,7 @@
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
       </button>
     </form>
-    <div class="hint">Registrazione semplice salvata solo in questo browser. Con il + puoi caricare una foto: l'AI la descrive e ti suggerisce come modificarla, ma ti risponde solo con testo, non ti restituisce una foto modificata. La tua AI usa Google Gemini (gemini-2.5-flash). Può sbagliare: verifica le informazioni importanti.</div>
+    <div class="hint">Registrazione semplice salvata solo in questo browser. Con il + puoi caricare una foto: con Invia l'AI te la descrive, con ✦ Modifica con l'AI la modifica davvero e ti restituisce la foto modificata. La tua AI usa Google Gemini (gemini-2.5-flash per la chat, Nano Banana per le foto). Può sbagliare: verifica le informazioni importanti.</div>
   </div>
 </main>
 
@@ -214,7 +224,8 @@
   // NESSUNA chiave API nel browser e nessun codice di sblocco.
   // La chiave Gemini vive solo come variabile d'ambiente sul server
   // Vercel (GEMINI_API_KEY) e non compare mai in questo file.
-  // Il browser chiama solo /api/chat con i messaggi.
+  // Il browser chiama /api/chat con i messaggi e /api/edit-image
+  // quando l'utente preme "✦ Modifica con l'AI" su una foto allegata.
   // Registrazione semplice: nome e password sono salvati SOLO in
   // localStorage di questo browser (chiave lamiaai_user, JSON
   // {name, password}) e NON sono un account sicuro sul server.
@@ -263,6 +274,7 @@
   var flipBtn = document.getElementById('flipBtn');
   var resetBtn = document.getElementById('resetBtn');
   var removeAttachBtn = document.getElementById('removeAttachBtn');
+  var editImageBtn = document.getElementById('editImageBtn');
 
   function getSavedUser(){
     try {
@@ -500,11 +512,11 @@
     scrollBottom();
     return div;
   }
-  function addTyping(){
+  function addTyping(label){
     hideWelcome();
     var div = document.createElement('div');
     div.className = "msg ai"; div.id = "typingRow";
-    div.innerHTML = '<div class="who">✦</div><div class="bubble"><span class="typing"><i></i><i></i><i></i></span> <span style="color:var(--muted);font-size:13px">Sto pensando…</span></div>';
+    div.innerHTML = '<div class="who">✦</div><div class="bubble"><span class="typing"><i></i><i></i><i></i></span> <span style="color:var(--muted);font-size:13px">' + escapeHtml(label || "Sto pensando…") + '</span></div>';
     chatEl.appendChild(div); scrollBottom();
     return div;
   }
@@ -530,6 +542,114 @@
     if(!text) throw new Error("Risposta vuota dal server.");
     return text;
   }
+
+  // --- Modifica foto con l'AI: restituisce una foto modificata ---
+  async function callEditImage(promptText, image){
+    var res = await fetch("/api/edit-image", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ image: image, prompt: promptText, userName: currentUser || "" })
+    });
+    var data = null;
+    try { data = await res.json(); } catch(e){}
+    if(!res.ok){
+      var msg = (data && data.error) ? data.error : ("Errore del server (" + res.status + ").");
+      var err = new Error(msg);
+      err.status = res.status; err.apiMsg = msg;
+      throw err;
+    }
+    if(!data || !data.image || !data.image.data){
+      throw new Error("L'AI non ha restituito una foto modificata. Riprova con un'istruzione più semplice.");
+    }
+    return data; // { text, image: { data, mimeType } }
+  }
+  function addEditedMessage(text, imageDataUrl){
+    hideWelcome();
+    var div = document.createElement('div');
+    div.className = "msg ai";
+    div.innerHTML = '<div class="who">✦</div><div class="bubble"></div>';
+    var bubble = div.querySelector('.bubble');
+    if(text) bubble.innerHTML = renderMarkdown(text);
+    var im = document.createElement('img');
+    im.src = imageDataUrl;
+    im.alt = "Foto modificata dall'AI";
+    im.className = "edited-img";
+    bubble.appendChild(im);
+    var actions = document.createElement('div');
+    actions.className = "edited-actions";
+    var downloadBtn = document.createElement('button');
+    downloadBtn.type = "button";
+    downloadBtn.className = "primary";
+    downloadBtn.textContent = "Scarica foto";
+    downloadBtn.addEventListener('click', function(){
+      var a = document.createElement('a');
+      a.href = imageDataUrl;
+      a.download = "foto-modificata.png";
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+    });
+    var reuseBtn = document.createElement('button');
+    reuseBtn.type = "button";
+    reuseBtn.textContent = "Usa come nuova foto";
+    reuseBtn.addEventListener('click', function(){
+      var img = new Image();
+      img.onload = function(){
+        pendingImage = { name: "foto-modificata.png", img: img, rotation: 0, flip: false, filter: 'original' };
+        updateAttachPreview();
+        scrollBottom();
+        input.focus();
+      };
+      img.onerror = function(){
+        addMessage("ai", "**Non riesco a riutilizzare questa foto**\n\nProva a scaricarla e a caricarla di nuovo con il +.", true);
+      };
+      img.src = imageDataUrl;
+    });
+    actions.appendChild(downloadBtn);
+    actions.appendChild(reuseBtn);
+    bubble.appendChild(actions);
+    chatEl.appendChild(div);
+    scrollBottom();
+    return div;
+  }
+  async function editImageWithAI(){
+    if(busy) return;
+    if(!currentUser){
+      addMessage("ai", "**Registrati o accedi per usare l'app**\n\nCompila il modulo di registrazione o di accesso qui sopra.", true);
+      return;
+    }
+    if(!pendingImage) return;
+    var instruction = (input.value || "").trim();
+    var imageDataUrl = renderPendingImage();
+    if(!imageDataUrl) return;
+    var parts = imageDataUrl.split(",");
+    var image = { data: parts.length > 1 ? parts[1] : "", mimeType: "image/jpeg" };
+    if(!image.data) return;
+    var shownInstruction = instruction || "Migliora questa foto, mantieni il soggetto e rendila più bella e nitida";
+    busy = true; sendBtn.disabled = true;
+    if(editImageBtn) editImageBtn.disabled = true;
+    input.value = ""; autoResize();
+    addMessage("user", shownInstruction, false, imageDataUrl);
+    var typing = addTyping("Sto modificando la foto…");
+    try {
+      var result = await callEditImage(shownInstruction, image);
+      removeTyping();
+      var editedMime = (result.image && result.image.mimeType) ? result.image.mimeType : "image/png";
+      var editedUrl = "data:" + editedMime + ";base64," + result.image.data;
+      addEditedMessage(result.text || "Ecco la foto modificata.", editedUrl);
+      clearAttachment();
+    } catch(err){
+      removeTyping();
+      var detail = err.apiMsg || err.message || "Errore del server.";
+      addMessage("ai", "**Non sono riuscita a modificare la foto**\n\n" + detail, true);
+      // L'allegato resta: l'utente può riprovare con un'altra istruzione.
+    } finally {
+      busy = false; sendBtn.disabled = !currentUser;
+      if(editImageBtn) editImageBtn.disabled = false;
+      if(currentUser) input.focus();
+    }
+  }
+  if(editImageBtn) editImageBtn.addEventListener('click', editImageWithAI);
 
   async function sendMessage(text){
     if(busy) return;
