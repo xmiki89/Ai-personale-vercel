@@ -1,0 +1,277 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="light dark" />
+<link rel="icon" href="data:," />
+<title>La mia AI</title>
+<style>
+  :root{
+    --bg:#f7f7f8; --bg2:#ffffff; --surface:#ffffff; --surface2:#f0f0f2;
+    --text:#111318; --muted:#6b7280; --muted2:#9ca3af;
+    --border:#e5e7eb; --border2:#d1d5db;
+    --accent:#4f46e5; --accent2:#4338ca; --accent-soft:#eef2ff;
+    --user-bg:#111318; --user-text:#ffffff;
+    --ai-bg:#ffffff;
+    --success:#059669; --warning:#d97706; --danger:#dc2626; --danger-bg:#fef2f2;
+    --shadow:0 8px 30px rgba(0,0,0,.08);
+    --radius:18px;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#0b0d12; --bg2:#12141a; --surface:#171a21; --surface2:#1e222c;
+      --text:#f3f4f6; --muted:#9ca3af; --muted2:#6b7280;
+      --border:#262a35; --border2:#343947;
+      --accent:#818cf8; --accent2:#a5b4fc; --accent-soft:#1e1b4b;
+      --user-bg:#e5e7eb; --user-text:#111318;
+      --ai-bg:#171a21;
+      --danger-bg:#2a1215;
+      --shadow:0 8px 30px rgba(0,0,0,.4);
+    }
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%}
+  body{margin:0;font-family: ui-sans-system, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif;background:var(--bg);color:var(--text);display:flex;flex-direction:column;height:100dvh;overflow:hidden}
+  button,[role="button"],input,textarea{font:inherit}
+  button{min-height:40px;min-width:40px}
+  .topbar{position:sticky;top:0;z-index:20;background:color-mix(in srgb, var(--bg) 88%, transparent);backdrop-filter:blur(12px);border-bottom:1px solid var(--border)}
+  .topbar-inner{max-width:860px;margin:0 auto;padding:10px 16px;display:flex;align-items:center;gap:12px}
+  .avatar{width:38px;height:38px;border-radius:50%;background:var(--accent);color:white;display:grid;place-items:center;font-weight:700;font-size:18px;flex:0 0 auto;letter-spacing:-.02em}
+  .title-block{flex:1;min-width:0}
+  .title-block strong{display:block;font-size:16px;line-height:1.1;letter-spacing:-.02em}
+  .status{display:flex;align-items:center;gap:6px;font-size:12.5px;color:var(--muted);margin-top:2px}
+  .dot{width:8px;height:8px;border-radius:50%;background:var(--success);flex:0 0 auto}
+  .icon-btn{border:1px solid var(--border);background:var(--surface);color:var(--text);border-radius:999px;padding:0 14px;display:inline-flex;align-items:center;gap:7px;cursor:pointer;font-size:13.5px;font-weight:600}
+  .icon-btn:hover{border-color:var(--border2)}
+  .icon-btn svg{width:18px;height:18px}
+  .wrap{flex:1;min-height:0;display:flex;flex-direction:column;max-width:860px;width:100%;margin:0 auto;padding:0 16px}
+  #chat{flex:1;min-height:0;padding:22px 0 20px;display:flex;flex-direction:column;gap:18px;overflow-y:auto;-webkit-overflow-scrolling:touch}
+  @media(max-width:560px){
+    .topbar-inner{padding:8px 12px;gap:8px}
+    .avatar{width:34px;height:34px;font-size:16px}
+    .title-block strong{font-size:15px;white-space:nowrap}
+    .status{font-size:11.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .icon-btn{padding:0 10px;font-size:13px;min-height:38px}
+    .hide-sm{display:none}
+    #newChatBtn{padding:0;width:38px;justify-content:center}
+    .welcome h1{font-size:28px}
+  }
+  .welcome{margin:18px auto 6px;max-width:640px;text-align:left;width:100%}
+  .welcome h1{font-size:32px;line-height:1.05;letter-spacing:-.03em;margin:0 0 10px;font-weight:750}
+  .welcome h1 span{color:var(--accent)}
+  .welcome p{color:var(--muted);line-height:1.6;margin:0 0 18px;font-size:15.5px}
+  .chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:18px}
+  .chip{border:1px solid var(--border);background:var(--surface);border-radius:999px;padding:9px 13px;cursor:pointer;font-size:13.5px;color:var(--text);min-height:38px}
+  .chip:hover{border-color:var(--accent);color:var(--accent)}
+  .chip:disabled{opacity:.45;cursor:not-allowed}
+  .msg{display:flex;gap:10px;max-width:100%}
+  .msg.user{justify-content:flex-end}
+  .msg .bubble{max-width:88%;padding:12px 15px;border-radius:18px;line-height:1.65;font-size:15.5px;word-wrap:break-word;overflow-wrap:anywhere;white-space:normal}
+  @media(min-width:640px){ .msg .bubble{max-width:78%} }
+  .msg.user .bubble{background:var(--user-bg);color:var(--user-text);border-bottom-right-radius:6px}
+  .msg.ai .bubble{background:var(--ai-bg);border:1px solid var(--border);border-bottom-left-radius:6px}
+  .msg.ai .bubble p{margin:0 0 10px} .msg.ai .bubble p:last-child{margin-bottom:0}
+  .msg.ai .bubble ul,.msg.ai .bubble ol{margin:6px 0 10px 18px;padding:0}
+  .msg.ai .bubble code{background:var(--surface2);padding:2px 5px;border-radius:6px;font-size:.92em}
+  .msg.ai .bubble pre{background:var(--surface2);padding:12px;border-radius:10px;overflow:auto}
+  .msg.ai .bubble pre code{background:transparent;padding:0}
+  .msg.error .bubble{background:var(--danger-bg);border:1px solid #fecaca;color:var(--text)}
+  @media (prefers-color-scheme: dark){ .msg.error .bubble{border-color:#7f1d1d} }
+  .msg.error .bubble strong{color:var(--danger)}
+  .who{width:30px;height:30px;border-radius:50%;background:var(--accent-soft);color:var(--accent);display:grid;place-items:center;font-size:13px;font-weight:800;flex:0 0 auto;margin-top:2px}
+  .typing{display:inline-flex;gap:5px;align-items:center;padding:4px 0}
+  .typing i{width:7px;height:7px;border-radius:50%;background:var(--muted2);display:block;animation:b 1.2s infinite}
+  .typing i:nth-child(2){animation-delay:.15s}.typing i:nth-child(3){animation-delay:.3s}
+  @keyframes b{0%,60%,100%{transform:translateY(0);opacity:.5}30%{transform:translateY(-4px);opacity:1}}
+  @media (prefers-reduced-motion: reduce){ .typing i{animation:none} }
+  .composer-wrap{flex:0 0 auto;position:relative;background:var(--bg);padding:10px 0 calc(10px + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)))}
+  .composer{background:var(--surface);border:1px solid var(--border2);border-radius:20px;box-shadow:var(--shadow);padding:8px;display:flex;gap:8px;align-items:flex-end}
+  .composer textarea{flex:1;border:none;outline:none;resize:none;background:transparent;color:var(--text);line-height:1.5;max-height:140px;min-height:44px;padding:10px 8px;font-size:16px}
+  .composer textarea::placeholder{color:var(--muted2)}
+  .send{width:44px;height:44px;border-radius:50%;border:none;background:var(--accent);color:white;display:grid;place-items:center;cursor:pointer;flex:0 0 auto}
+  .send:disabled{opacity:.45;cursor:not-allowed}
+  .send svg{width:20px;height:20px}
+  .hint{text-align:center;color:var(--muted2);font-size:12px;margin-top:8px;line-height:1.4;padding:0 8px}
+</style>
+</head>
+<body>
+<header class="topbar">
+  <div class="topbar-inner">
+    <div class="avatar" aria-hidden="true">✦</div>
+    <div class="title-block">
+      <strong>La mia AI</strong>
+      <div class="status"><span class="dot" id="statusDot"></span><span id="statusText">Pronta · Gemini</span></div>
+    </div>
+    <button class="icon-btn" id="newChatBtn" type="button" title="Nuova chat">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg>
+      <span class="hide-sm">Nuova</span>
+    </button>
+  </div>
+</header>
+
+<main class="wrap">
+  <div id="chat" aria-live="polite">
+    <section class="welcome" id="welcome">
+      <h1>Ciao Ferdik,<br><span>come posso aiutarti?</span></h1>
+      <p>Sono la tua AI personale, simile a Muse: posso aiutarti a scrivere, studiare, organizzare idee, riassumere testi, trovare soluzioni e ragionare insieme a te. Scrivi in italiano, ti rispondo in italiano.</p>
+      <p>Non devi inserire nessuna chiave: scrivi e basta, la chiave è già sul server.</p>
+      <div class="chips" id="chips">
+        <button class="chip" type="button">Aiutami a scrivere un'email gentile</button>
+        <button class="chip" type="button">Spiegami un concetto in modo semplice</button>
+        <button class="chip" type="button">Dammi un'idea per cosa cucinare stasera</button>
+        <button class="chip" type="button">Aiutami a organizzare la mia giornata</button>
+        <button class="chip" type="button">Scrivimi una storia breve</button>
+      </div>
+    </section>
+  </div>
+
+  <div class="composer-wrap">
+    <form class="composer" id="form">
+      <textarea id="input" rows="1" placeholder="Scrivi un messaggio alla tua AI…" aria-label="Scrivi un messaggio"></textarea>
+      <button class="send" id="sendBtn" type="submit" aria-label="Invia messaggio">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
+      </button>
+    </form>
+    <div class="hint">La tua AI usa Google Gemini (gemini-2.5-flash). Può sbagliare: verifica le informazioni importanti.</div>
+  </div>
+</main>
+
+<script>
+(function(){
+  // Versione Vercel aperta: NESSUNA chiave API nel browser e nessun
+  // codice di sblocco. La chiave Gemini vive solo come variabile
+  // d'ambiente sul server Vercel (GEMINI_API_KEY) e non compare mai
+  // in questo file. Il browser chiama solo /api/chat con i messaggi.
+  var history = []; // {role:'user'|'model', text}
+  var busy = false;
+
+  var chatEl = document.getElementById('chat');
+  var welcomeEl = document.getElementById('welcome');
+  var form = document.getElementById('form');
+  var input = document.getElementById('input');
+  var sendBtn = document.getElementById('sendBtn');
+
+  function escapeHtml(s){
+    return s.replace(/[&<>"']/g, function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]; });
+  }
+  function renderMarkdown(text){
+    var t = escapeHtml(text);
+    t = t.replace(/```([\s\S]*?)```/g, function(m, code){ return "<pre><code>"+code.trim()+"</code></pre>"; });
+    t = t.replace(/`([^`]+)`/g, "<code>$1</code>");
+    t = t.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
+    t = t.replace(/\*([^*]+)\*/g, "<em>$1</em>");
+    var lines = t.split("\n");
+    var html = "", inList = false;
+    lines.forEach(function(line){
+      var trimmed = line.trim();
+      if(/^[-•]\s+/.test(trimmed) || /^\d+\.\s+/.test(trimmed)){
+        if(!inList){ html += "<ul>"; inList = true; }
+        html += "<li>" + trimmed.replace(/^[-•]\s+/,"").replace(/^\d+\.\s+/,"") + "</li>";
+      } else {
+        if(inList){ html += "</ul>"; inList = false; }
+        if(trimmed === "") html += "";
+        else if(/^<pre>/.test(trimmed)) html += trimmed;
+        else html += "<p>" + trimmed + "</p>";
+      }
+    });
+    if(inList) html += "</ul>";
+    return html || "<p></p>";
+  }
+  function scrollBottom(){ requestAnimationFrame(function(){ chatEl.scrollTop = chatEl.scrollHeight; }); }
+  function hideWelcome(){ if(welcomeEl) welcomeEl.style.display = "none"; }
+
+  function addMessage(role, text, isError){
+    hideWelcome();
+    var div = document.createElement('div');
+    div.className = "msg " + (role === "user" ? "user" : "ai") + (isError ? " error" : "");
+    if(role === "user"){
+      div.innerHTML = '<div class="bubble"></div>';
+      div.querySelector('.bubble').textContent = text;
+    } else {
+      div.innerHTML = '<div class="who">✦</div><div class="bubble"></div>';
+      div.querySelector('.bubble').innerHTML = renderMarkdown(text);
+    }
+    chatEl.appendChild(div);
+    scrollBottom();
+    return div;
+  }
+  function addTyping(){
+    hideWelcome();
+    var div = document.createElement('div');
+    div.className = "msg ai"; div.id = "typingRow";
+    div.innerHTML = '<div class="who">✦</div><div class="bubble"><span class="typing"><i></i><i></i><i></i></span> <span style="color:var(--muted);font-size:13px">Sto pensando…</span></div>';
+    chatEl.appendChild(div); scrollBottom();
+    return div;
+  }
+  function removeTyping(){ var t=document.getElementById('typingRow'); if(t) t.remove(); }
+
+  async function callServer(){
+    var res = await fetch("/api/chat", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ messages: history })
+    });
+    var data = null;
+    try { data = await res.json(); } catch(e){}
+    if(!res.ok){
+      var msg = (data && data.error) ? data.error : ("Errore del server (" + res.status + ").");
+      var err = new Error(msg);
+      err.status = res.status; err.apiMsg = msg;
+      throw err;
+    }
+    var text = (data && data.text) ? String(data.text).trim() : "";
+    if(!text) throw new Error("Risposta vuota dal server.");
+    return text;
+  }
+
+  async function sendMessage(text){
+    if(busy) return;
+    var clean = (text || "").trim();
+    if(!clean) return;
+    busy = true; sendBtn.disabled = true;
+    addMessage("user", clean);
+    history.push({ role: "user", text: clean });
+    var typing = addTyping();
+    try {
+      var reply = await callServer();
+      removeTyping();
+      history.push({ role: "model", text: reply });
+      addMessage("ai", reply);
+    } catch(err){
+      removeTyping();
+      if(err.status === 429){ history.pop(); }
+      var detail = err.apiMsg || err.message || "Errore del server.";
+      addMessage("ai", "**Non sono riuscita a rispondere**\n\n" + detail, true);
+    } finally {
+      busy = false; sendBtn.disabled = false; input.focus();
+    }
+  }
+
+  form.addEventListener('submit', function(e){
+    e.preventDefault();
+    var v = input.value; input.value = ""; autoResize();
+    sendMessage(v);
+  });
+  input.addEventListener('keydown', function(e){
+    if(e.key === "Enter" && !e.shiftKey){ e.preventDefault(); form.requestSubmit(); }
+  });
+  function autoResize(){ input.style.height = "auto"; input.style.height = Math.min(input.scrollHeight, 140) + "px"; }
+  input.addEventListener('input', autoResize);
+
+  document.querySelectorAll('.chip').forEach(function(chip){
+    chip.addEventListener('click', function(){ sendMessage(chip.textContent.trim()); });
+  });
+
+  document.getElementById('newChatBtn').addEventListener('click', function(){
+    history = [];
+    chatEl.querySelectorAll('.msg').forEach(function(m){ m.remove(); });
+    if(welcomeEl){ welcomeEl.style.display = "block"; chatEl.prepend(welcomeEl); }
+    input.focus();
+  });
+
+  input.focus();
+})();
+</script>
+</body>
+</html>
