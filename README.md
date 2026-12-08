@@ -26,11 +26,13 @@ su Vercel (vedi sotto).
   solo in memoria in questa scheda: con **Esci** o chiudendo la
   pagina bisogna accedere di nuovo, mentre l'account registrato
   resta salvato in `localStorage` per il prossimo login.
-- `api/chat.js` — funzione serverless Vercel (Node). Accetta solo
-  `{ messages }`, chiama Gemini con `GEMINI_API_KEY` da
-  `process.env` e risponde solo con il testo, in JSON `{ text }`.
-  Non verifica nessun token e non controlla nessuna registrazione:
-  la registrazione avviene solo nel browser.
+- `api/chat.js` — funzione serverless Vercel (Node). Accetta
+  `{ messages, userName, image? }`, chiama Gemini con
+  `GEMINI_API_KEY` da `process.env` e risponde solo con il testo,
+  in JSON `{ text }`. Non verifica nessun token e non controlla
+  nessuna registrazione: la registrazione avviene solo nel browser.
+  Se c'è una foto allegata, la passa a Gemini come `inlineData`
+  nell'ultimo messaggio utente.
 - `vercel.json` — configurazione minima per il deploy su Vercel.
 - `api/config.js` — **eliminato**: serviva solo a dare al browser
   il `GOOGLE_CLIENT_ID` per il login Google, che non c'è più.
@@ -55,6 +57,37 @@ su Vercel (vedi sotto).
    al prossimo accesso basta fare login.
 4. **Registrarsi di nuovo** con un nome diverso sovrascrive
    l'account salvato in questo browser.
+
+## Caricare e modificare una foto
+
+1. Dopo aver fatto login, premi il pulsante rotondo **+** a
+   sinistra del campo di scrittura e scegli una foto dal
+   dispositivo (`accept="image/*"`).
+2. Sopra il campo di scrittura compare l'**anteprima** con il
+   nome del file. Puoi modificarla subito, prima di inviarla:
+   - **Ruota 90°** — ruota di 90° a ogni click.
+   - **Specchia** — ribalta la foto orizzontalmente.
+   - **Originale / Bianco e nero / Seppia** — tre filtri
+     semplici, uno alla volta.
+   - **Reimposta** — toglie rotazione, specchio e filtri.
+   - **Rimuovi foto** — toglie l'allegato.
+   L'anteprima mostra subito ogni modifica.
+3. Scrivi un messaggio insieme alla foto (per esempio "che
+   cosa c'è in questa foto?" o "come posso migliorare questa
+   foto?") oppure invia solo la foto: in quel caso l'AI riceve
+   la domanda "Che cosa c'è in questa foto?".
+4. Premi **Invia**: il messaggio in chat mostra la foto
+   inviata. Prima dell'invio la foto viene ridimensionata a
+   un lato massimo di 1024 px ed esportata in JPEG qualità
+   0.85, per non superare i limiti di Gemini/Vercel. Dopo
+   l'invio l'allegato si cancella.
+
+**Importante:** Gemini può **descrivere la foto e dare
+suggerimenti di modifica**, ma **non restituisce una foto
+modificata**: l'AI risponde sempre solo con testo. Le modifiche
+con il + (ruota, specchia, filtri) avvengono solo nel browser,
+prima dell'invio, e non cambiano il file originale sul
+dispositivo.
 
 ## Sicurezza — leggi prima di condividere il link
 
@@ -134,7 +167,11 @@ https://ai-personale-vercel.vercel.app
 3. Registrati con un nome e una password (almeno 4 caratteri).
    La chat si sblocca e in alto leggi "Benvenuto, \<nome\>".
 4. Scrivi un messaggio e ricevi la risposta.
-5. Con **Esci** l'app si riblocca; per rientrare fai login con
+5. Per una foto: premi **+**, modificala nell'anteprima se vuoi
+   (ruota, specchia, filtri), scrivi una domanda oppure invia
+   solo la foto. L'AI ti descrive la foto e ti suggerisce come
+   modificarla, ma risponde solo con testo.
+6. Con **Esci** l'app si riblocca; per rientrare fai login con
    lo stesso nome e la stessa password.
 
 ## Se qualcosa non va
@@ -153,6 +190,10 @@ https://ai-personale-vercel.vercel.app
 - **"La chiave Gemini non è stata accettata"** — la chiave è
   scaduta o revocata. Creane una nuova su Google AI Studio e
   aggiorna `GEMINI_API_KEY` su Vercel, poi Redeploy.
+- **"La foto allegata non è valida"** — il file non è un'immagine
+  JPG/PNG valida o è troppo grande. Prova con una foto più
+  piccola: l'app la ridimensiona comunque a max 1024 px prima
+  dell'invio.
 - **La pagina Vercel dà 404** — controlla che `index.html` sia
   nella radice del repo e che il deploy sia finito.
 - **Vedi ancora il login Google** — stai guardando una vecchia

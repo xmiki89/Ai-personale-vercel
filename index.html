@@ -92,6 +92,19 @@
   .send{width:44px;height:44px;border-radius:50%;border:none;background:var(--accent);color:white;display:grid;place-items:center;cursor:pointer;flex:0 0 auto}
   .send:disabled{opacity:.45;cursor:not-allowed}
   .send svg{width:20px;height:20px}
+  .add-btn{width:44px;height:44px;border-radius:50%;border:1px solid var(--border2);background:var(--surface);color:var(--text);display:grid;place-items:center;cursor:pointer;flex:0 0 auto;font-size:24px;font-weight:400;line-height:1}
+  .add-btn:disabled{opacity:.45;cursor:not-allowed}
+  .add-btn:hover{border-color:var(--accent);color:var(--accent)}
+  .attach-preview{display:none;margin-bottom:10px;padding:12px;border:1px solid var(--border);border-radius:var(--radius);background:var(--surface);box-shadow:var(--shadow)}
+  .attach-preview.show{display:block}
+  .attach-preview img{max-width:100%;max-height:260px;border-radius:12px;display:block;margin:0 auto 10px}
+  .attach-name{font-size:13.5px;color:var(--muted);text-align:center;margin-bottom:10px;word-break:break-all}
+  .attach-tools{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
+  .attach-tools button{border:1px solid var(--border);background:var(--surface2);color:var(--text);border-radius:999px;padding:8px 12px;cursor:pointer;font-size:13.5px;font-weight:600;min-height:38px}
+  .attach-tools button:hover{border-color:var(--accent);color:var(--accent)}
+  .attach-tools button.active{background:var(--accent);border-color:var(--accent);color:#fff}
+  .attach-tools button.danger{color:var(--danger)}
+  .msg .bubble img{max-width:100%;border-radius:12px;display:block;margin-bottom:8px}
   .hint{text-align:center;color:var(--muted2);font-size:12px;margin-top:8px;line-height:1.4;padding:0 8px}
   .login-panel{margin:18px 0 6px;padding:18px;border:1px solid var(--border);border-radius:var(--radius);background:var(--surface);box-shadow:var(--shadow)}
   .login-panel h2{font-size:18px;margin:0 0 8px;letter-spacing:-.02em}
@@ -136,7 +149,7 @@
   <div id="chat" aria-live="polite">
     <section class="welcome" id="welcome">
       <h1 id="welcomeTitle">Ciao,<br><span>come posso aiutarti?</span></h1>
-      <p>Sono la tua AI personale, simile a Muse: posso aiutarti a scrivere, studiare, organizzare idee, riassumere testi, trovare soluzioni e ragionare insieme a te. Scrivi in italiano, ti rispondo in italiano.</p>
+      <p>Sono la tua AI personale, simile a Muse: posso aiutarti a scrivere, studiare, organizzare idee, riassumere testi, trovare soluzioni e ragionare insieme a te. Scrivi in italiano, ti rispondo in italiano. Puoi anche caricare una foto con il pulsante + e chiedermi che cosa c'è nella foto o come modificarla: ti rispondo con una descrizione e suggerimenti, non posso restituirti una foto modificata.</p>
       <section class="login-panel" id="loginPanel" aria-label="Registrazione e accesso">
         <h2 id="authTitle">Registrati per usare l'app</h2>
         <p id="authIntro">Crea un nome e una password per usare questa AI. Senza registrazione o accesso la chat resta bloccata e non viene inviato nessun messaggio. Non devi inserire nessuna chiave API.</p>
@@ -170,13 +183,28 @@
   </div>
 
   <div class="composer-wrap">
+    <div class="attach-preview" id="attachPreview" aria-label="Anteprima della foto">
+      <img id="attachImg" alt="Anteprima della foto da inviare" />
+      <div class="attach-name" id="attachName"></div>
+      <div class="attach-tools">
+        <button type="button" id="rotateBtn">Ruota 90°</button>
+        <button type="button" id="flipBtn">Specchia</button>
+        <button type="button" class="filter-btn active" data-filter="original">Originale</button>
+        <button type="button" class="filter-btn" data-filter="bw">Bianco e nero</button>
+        <button type="button" class="filter-btn" data-filter="sepia">Seppia</button>
+        <button type="button" id="resetBtn">Reimposta</button>
+        <button type="button" class="danger" id="removeAttachBtn">Rimuovi foto</button>
+      </div>
+    </div>
     <form class="composer" id="form">
+      <input type="file" id="photoInput" accept="image/*" hidden />
+      <button class="add-btn" id="addPhotoBtn" type="button" aria-label="Aggiungi una foto" title="Aggiungi una foto" disabled>+</button>
       <textarea id="input" rows="1" placeholder="Registrati o accedi per scrivere…" aria-label="Scrivi un messaggio" disabled></textarea>
       <button class="send" id="sendBtn" type="submit" aria-label="Invia messaggio" disabled>
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
       </button>
     </form>
-    <div class="hint">Registrazione semplice salvata solo in questo browser. La tua AI usa Google Gemini (gemini-2.5-flash). Può sbagliare: verifica le informazioni importanti.</div>
+    <div class="hint">Registrazione semplice salvata solo in questo browser. Con il + puoi caricare una foto: l'AI la descrive e ti suggerisce come modificarla, ma ti risponde solo con testo, non ti restituisce una foto modificata. La tua AI usa Google Gemini (gemini-2.5-flash). Può sbagliare: verifica le informazioni importanti.</div>
   </div>
 </main>
 
@@ -198,6 +226,10 @@
   var currentUser = null; // nome dell'utente loggato, solo in memoria in questa scheda
   var STORAGE_KEY = "lamiaai_user"; // localStorage: JSON {name, password}
   var authMode = "register"; // "register" | "login"
+  // Foto allegata: immagine originale + modifiche, solo in memoria.
+  // Viene ridimensionata a max 1024 px ed esportata JPEG prima dell'invio.
+  var pendingImage = null; // {name, img: Image, rotation: 0|90|180|270, flip: bool, filter: 'original'|'bw'|'sepia'}
+  var pendingImageDataUrl = ""; // JPEG ridimensionato, aggiornato a ogni modifica
 
   var chatEl = document.getElementById('chat');
   var welcomeEl = document.getElementById('welcome');
@@ -222,6 +254,15 @@
   var userChip = document.getElementById('userChip');
   var userName = document.getElementById('userName');
   var logoutBtn = document.getElementById('logoutBtn');
+  var photoInput = document.getElementById('photoInput');
+  var addPhotoBtn = document.getElementById('addPhotoBtn');
+  var attachPreview = document.getElementById('attachPreview');
+  var attachImg = document.getElementById('attachImg');
+  var attachName = document.getElementById('attachName');
+  var rotateBtn = document.getElementById('rotateBtn');
+  var flipBtn = document.getElementById('flipBtn');
+  var resetBtn = document.getElementById('resetBtn');
+  var removeAttachBtn = document.getElementById('removeAttachBtn');
 
   function getSavedUser(){
     try {
@@ -259,7 +300,9 @@
   }
   function setLockedUI(reason){
     currentUser = null;
+    clearAttachment();
     input.disabled = true; sendBtn.disabled = true;
+    if(addPhotoBtn) addPhotoBtn.disabled = true;
     input.placeholder = "Registrati o accedi per scrivere…";
     document.querySelectorAll('.chip').forEach(function(c){ c.disabled = true; });
     if(loginPanel) loginPanel.style.display = "block";
@@ -272,6 +315,7 @@
   }
   function setUnlockedUI(){
     input.disabled = false; sendBtn.disabled = false;
+    if(addPhotoBtn) addPhotoBtn.disabled = false;
     input.placeholder = "Scrivi un messaggio alla tua AI…";
     document.querySelectorAll('.chip').forEach(function(c){ c.disabled = false; });
     if(loginPanel) loginPanel.style.display = "none";
@@ -332,6 +376,79 @@
   }
   if(logoutBtn) logoutBtn.addEventListener('click', logout);
 
+  // --- Foto: caricamento, anteprima e modifica semplice con canvas ---
+  function renderPendingImage(){
+    if(!pendingImage || !pendingImage.img) return "";
+    var img = pendingImage.img;
+    var rotated = pendingImage.rotation === 90 || pendingImage.rotation === 270;
+    var w = rotated ? img.naturalHeight : img.naturalWidth;
+    var h = rotated ? img.naturalWidth : img.naturalHeight;
+    var scale = Math.min(1, 1024 / Math.max(w, h));
+    var canvas = document.createElement('canvas');
+    canvas.width = Math.max(1, Math.round(w * scale));
+    canvas.height = Math.max(1, Math.round(h * scale));
+    var ctx = canvas.getContext('2d');
+    ctx.save();
+    ctx.translate(canvas.width / 2, canvas.height / 2);
+    ctx.rotate(pendingImage.rotation * Math.PI / 180);
+    ctx.scale(pendingImage.flip ? -1 : 1, 1);
+    if(pendingImage.filter === 'bw') ctx.filter = 'grayscale(1)';
+    else if(pendingImage.filter === 'sepia') ctx.filter = 'sepia(1)';
+    else ctx.filter = 'none';
+    ctx.drawImage(img, -img.naturalWidth * scale / 2, -img.naturalHeight * scale / 2, img.naturalWidth * scale, img.naturalHeight * scale);
+    ctx.restore();
+    pendingImageDataUrl = canvas.toDataURL('image/jpeg', 0.85);
+    return pendingImageDataUrl;
+  }
+  function updateAttachPreview(){
+    if(!pendingImage){ return; }
+    var url = renderPendingImage();
+    if(attachImg) attachImg.src = url;
+    if(attachName) attachName.textContent = pendingImage.name || "Foto";
+    if(attachPreview) attachPreview.classList.add("show");
+    document.querySelectorAll('.filter-btn').forEach(function(b){
+      b.classList.toggle("active", b.getAttribute('data-filter') === pendingImage.filter);
+    });
+  }
+  function clearAttachment(){
+    pendingImage = null;
+    pendingImageDataUrl = "";
+    if(photoInput) photoInput.value = "";
+    if(attachImg) attachImg.removeAttribute('src');
+    if(attachName) attachName.textContent = "";
+    if(attachPreview) attachPreview.classList.remove("show");
+  }
+  function handlePhotoFile(file){
+    if(!file) return;
+    if(!file.type || file.type.indexOf('image/') !== 0){
+      addMessage("ai", "**Foto non valida**\n\nScegli un file immagine (JPG, PNG o simile).", true);
+      return;
+    }
+    var reader = new FileReader();
+    reader.onload = function(){
+      var img = new Image();
+      img.onload = function(){
+        pendingImage = { name: file.name || "Foto", img: img, rotation: 0, flip: false, filter: 'original' };
+        updateAttachPreview();
+        input.focus();
+      };
+      img.onerror = function(){
+        addMessage("ai", "**Non riesco a leggere questa foto**\n\nProva con un'altra immagine.", true);
+      };
+      img.src = String(reader.result || "");
+    };
+    reader.readAsDataURL(file);
+  }
+  if(addPhotoBtn) addPhotoBtn.addEventListener('click', function(){ if(photoInput) photoInput.click(); });
+  if(photoInput) photoInput.addEventListener('change', function(){ handlePhotoFile(photoInput.files && photoInput.files[0]); });
+  if(rotateBtn) rotateBtn.addEventListener('click', function(){ if(!pendingImage) return; pendingImage.rotation = (pendingImage.rotation + 90) % 360; updateAttachPreview(); });
+  if(flipBtn) flipBtn.addEventListener('click', function(){ if(!pendingImage) return; pendingImage.flip = !pendingImage.flip; updateAttachPreview(); });
+  document.querySelectorAll('.filter-btn').forEach(function(btn){
+    btn.addEventListener('click', function(){ if(!pendingImage) return; pendingImage.filter = btn.getAttribute('data-filter') || 'original'; updateAttachPreview(); });
+  });
+  if(resetBtn) resetBtn.addEventListener('click', function(){ if(!pendingImage) return; pendingImage.rotation = 0; pendingImage.flip = false; pendingImage.filter = 'original'; updateAttachPreview(); });
+  if(removeAttachBtn) removeAttachBtn.addEventListener('click', clearAttachment);
+
   function escapeHtml(s){
     return s.replace(/[&<>"']/g, function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]; });
   }
@@ -361,13 +478,20 @@
   function scrollBottom(){ requestAnimationFrame(function(){ chatEl.scrollTop = chatEl.scrollHeight; }); }
   function hideWelcome(){ if(welcomeEl) welcomeEl.style.display = "none"; }
 
-  function addMessage(role, text, isError){
+  function addMessage(role, text, isError, imageDataUrl){
     hideWelcome();
     var div = document.createElement('div');
     div.className = "msg " + (role === "user" ? "user" : "ai") + (isError ? " error" : "");
     if(role === "user"){
       div.innerHTML = '<div class="bubble"></div>';
-      div.querySelector('.bubble').textContent = text;
+      var bubble = div.querySelector('.bubble');
+      if(imageDataUrl){
+        var im = document.createElement('img');
+        im.src = imageDataUrl;
+        im.alt = "Foto inviata";
+        bubble.appendChild(im);
+      }
+      if(text) bubble.appendChild(document.createTextNode(text));
     } else {
       div.innerHTML = '<div class="who">✦</div><div class="bubble"></div>';
       div.querySelector('.bubble').innerHTML = renderMarkdown(text);
@@ -386,11 +510,13 @@
   }
   function removeTyping(){ var t=document.getElementById('typingRow'); if(t) t.remove(); }
 
-  async function callServer(){
+  async function callServer(image){
+    var body = { messages: history, userName: currentUser || "" };
+    if(image) body.image = image;
     var res = await fetch("/api/chat", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ messages: history, userName: currentUser || "" })
+      body: JSON.stringify(body)
     });
     var data = null;
     try { data = await res.json(); } catch(e){}
@@ -412,13 +538,22 @@
       return;
     }
     var clean = (text || "").trim();
-    if(!clean) return;
+    var imageDataUrl = pendingImage ? renderPendingImage() : "";
+    var image = null;
+    if(imageDataUrl){
+      var parts = imageDataUrl.split(",");
+      image = { data: parts.length > 1 ? parts[1] : "", mimeType: "image/jpeg" };
+    }
+    if(!clean && !image) return;
     busy = true; sendBtn.disabled = true;
-    addMessage("user", clean);
-    history.push({ role: "user", text: clean });
+    // Senza testo, l'AI riceve la domanda predefinita sulla foto.
+    var historyText = clean || "Che cosa c'è in questa foto?";
+    addMessage("user", clean, false, imageDataUrl || null);
+    history.push({ role: "user", text: historyText });
+    clearAttachment();
     var typing = addTyping();
     try {
-      var reply = await callServer();
+      var reply = await callServer(image);
       removeTyping();
       history.push({ role: "model", text: reply });
       addMessage("ai", reply);
@@ -453,6 +588,7 @@
 
   document.getElementById('newChatBtn').addEventListener('click', function(){
     history = [];
+    clearAttachment();
     chatEl.querySelectorAll('.msg').forEach(function(m){ m.remove(); });
     if(welcomeEl){ welcomeEl.style.display = "block"; chatEl.prepend(welcomeEl); }
     if(currentUser) input.focus();

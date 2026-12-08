@@ -10,10 +10,16 @@
 //
 // Contratto:
 //   POST /api/chat
-//   body JSON: { messages: [{ role: "user" | "model", text: string }], userName: string }
+//   body JSON: { messages: [{ role: "user" | "model", text: string }], userName: string, image?: { data: string, mimeType: string } }
 //   userName è il nome con cui l'utente si è registrato nel browser:
 //   l'AI lo usa per rivolgersi a lui. Non c'è nessun nome fisso nel codice.
+//   image è facoltativo: base64 senza prefisso data:, mimeType image/jpeg
+//   o image/png, max ~7 MB di base64. Viene passato a Gemini come
+//   inlineData nell'ultimo messaggio utente. Gemini descrive la foto
+//   e dà suggerimenti di modifica, ma risponde solo con testo: non
+//   restituisce mai una foto modificata.
 //   - risponde 200 { text: "..." } con la risposta di Gemini.
+//   - se l'immagine non è valida: 400 in italiano, senza chiamare Gemini.
 //   - se GEMINI_API_KEY manca su Vercel: 500 con un errore in
 //     italiano che dice di impostarla su Vercel, senza mai
 //     restituire la chiave.
@@ -142,7 +148,32 @@ export default async function handler(req, res) {
   // rivolgersi all'utente con quel nome, mai con un nome fisso.
   var userName = typeof body.userName === "string" ? body.userName.trim() : "";
   userName = userName.replace(/[\r\n"]/g, "").slice(0, 50);
-  const systemText = buildSystem(userName);
+  var systemText = buildSystem(userName);
+
+  // Foto facoltativa: valida prima di qualsiasi chiamata a Gemini.
+  var image = null;
+  if (body.image !== undefined && body.image !== null) {
+    if (
+      typeof body.image !== "object" ||
+      (body.image.mimeType !== "image/jpeg" &&
+        body.image.mimeType !== "image/png") ||
+      typeof body.image.data !== "string" ||
+      body.image.data.trim() === "" ||
+      body.image.data.length > 7 * 1024 * 1024 ||
+      !/^[A-Za-z0-9+/=]+$/.test(body.image.data.trim())
+    ) {
+      return res.status(400).json({
+        error:
+          "La foto allegata non è valida. Carica un'immagine JPG o PNG di dimensioni ragionevoli e riprova.",
+      });
+    }
+    image = {
+      mimeType: body.image.mimeType,
+      data: body.image.data.trim(),
+    };
+    systemText +=
+      " L'utente ha allegato una foto: descrivi in italiano quello che vedi nella foto e, se chiede modifiche, dai suggerimenti concreti di modifica, senza inventare dettagli che non si vedono. Ricorda che non puoi restituire una foto modificata: rispondi solo con testo.";
+  }
 
   const messages = Array.isArray(body.messages) ? body.messages : [];
 
@@ -156,8 +187,26 @@ export default async function handler(req, res) {
     )
     .map((m) => ({ role: m.role, parts: [{ text: m.text }] }));
 
-  if (contents.length === 0) {
+  if (contents.length === 0 && !image) {
     return res.status(400).json({ error: "Nessun messaggio da inviare." });
+  }
+  if (contents.length === 0 && image) {
+    contents.push({
+      role: "user",
+      parts: [{ text: "Descrivi questa foto in italiano." }],
+    });
+  }
+  if (image) {
+    // La foto va nell'ultimo messaggio utente.
+    var last = contents[contents.length - 1];
+    if (last.role !== "user") {
+      contents.push({
+        role: "user",
+        parts: [{ text: "Descrivi questa foto in italiano." }],
+      });
+      last = contents[contents.length - 1];
+    }
+    last.parts.push({ inlineData: { mimeType: image.mimeType, data: image.data } });
   }
 
   // Modello principale, con fallback automatico al modello lite.
