@@ -62,7 +62,7 @@ su Vercel (vedi sotto).
   sicuro sul server**: nome e password sono salvati in chiaro
   in `localStorage` di questo browser, quindi non usare una
   password che usi altrove. Chiunque abbia il link può
-  registrarsi e usare la quota Gemini di Ferdik.
+  registrarsi e usare la quota Gemini del proprietario.
 - La chiave Gemini **non è** nel codice e **non è** nel repo:
   sta solo su Vercel. Non metterla mai in `index.html`, in
   `api/chat.js` o in un file `.env` caricato su GitHub.
