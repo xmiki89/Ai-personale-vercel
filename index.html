@@ -6,6 +6,7 @@
 <meta name="color-scheme" content="light dark" />
 <link rel="icon" href="data:," />
 <title>La mia AI</title>
+<script src="https://accounts.google.com/gsi/client" async defer></script>
 <style>
   :root{
     --bg:#f7f7f8; --bg2:#ffffff; --surface:#ffffff; --surface2:#f0f0f2;
@@ -93,6 +94,16 @@
   .send:disabled{opacity:.45;cursor:not-allowed}
   .send svg{width:20px;height:20px}
   .hint{text-align:center;color:var(--muted2);font-size:12px;margin-top:8px;line-height:1.4;padding:0 8px}
+  .login-panel{margin:18px 0 6px;padding:18px;border:1px solid var(--border);border-radius:var(--radius);background:var(--surface);box-shadow:var(--shadow)}
+  .login-panel h2{font-size:18px;margin:0 0 8px;letter-spacing:-.02em}
+  .login-panel p{color:var(--muted);line-height:1.6;margin:0 0 14px;font-size:14.5px}
+  .login-panel .g-btn{min-height:44px;display:flex;justify-content:center}
+  .login-status{font-size:13px;color:var(--muted);margin-top:12px;line-height:1.5}
+  .login-status.error{color:var(--danger)}
+  .user-chip{display:none;align-items:center;gap:8px;border:1px solid var(--border);background:var(--surface);border-radius:999px;padding:4px 8px 4px 4px;font-size:13px;max-width:220px}
+  .user-chip img{width:28px;height:28px;border-radius:50%;object-fit:cover}
+  .user-chip span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .user-chip.show{display:inline-flex}
 </style>
 </head>
 <body>
@@ -101,8 +112,10 @@
     <div class="avatar" aria-hidden="true">✦</div>
     <div class="title-block">
       <strong>La mia AI</strong>
-      <div class="status"><span class="dot" id="statusDot"></span><span id="statusText">Pronta · Gemini</span></div>
+      <div class="status"><span class="dot" id="statusDot"></span><span id="statusText">Bloccata · accedi con Google</span></div>
     </div>
+    <span class="user-chip" id="userChip"><img id="userAvatar" alt="" referrerpolicy="no-referrer" /><span id="userName"></span></span>
+    <button class="icon-btn" id="logoutBtn" type="button" title="Esci" style="display:none">Esci</button>
     <button class="icon-btn" id="newChatBtn" type="button" title="Nuova chat">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg>
       <span class="hide-sm">Nuova</span>
@@ -115,42 +128,179 @@
     <section class="welcome" id="welcome">
       <h1>Ciao Ferdik,<br><span>come posso aiutarti?</span></h1>
       <p>Sono la tua AI personale, simile a Muse: posso aiutarti a scrivere, studiare, organizzare idee, riassumere testi, trovare soluzioni e ragionare insieme a te. Scrivi in italiano, ti rispondo in italiano.</p>
-      <p>Non devi inserire nessuna chiave: scrivi e basta, la chiave è già sul server.</p>
+      <section class="login-panel" id="loginPanel" aria-label="Accesso con Google">
+        <h2>Accedi con Google per usare l'app</h2>
+        <p>Per usare questa AI devi accedere con il tuo account Google. Senza accesso la chat resta bloccata e non viene inviato nessun messaggio. Non devi inserire nessuna chiave API.</p>
+        <div class="g-btn" id="googleSignInBtn"></div>
+        <div class="login-status" id="loginStatus">Caricamento del pulsante di accesso…</div>
+      </section>
       <div class="chips" id="chips">
-        <button class="chip" type="button">Aiutami a scrivere un'email gentile</button>
-        <button class="chip" type="button">Spiegami un concetto in modo semplice</button>
-        <button class="chip" type="button">Dammi un'idea per cosa cucinare stasera</button>
-        <button class="chip" type="button">Aiutami a organizzare la mia giornata</button>
-        <button class="chip" type="button">Scrivimi una storia breve</button>
+        <button class="chip" type="button" disabled>Aiutami a scrivere un'email gentile</button>
+        <button class="chip" type="button" disabled>Spiegami un concetto in modo semplice</button>
+        <button class="chip" type="button" disabled>Dammi un'idea per cosa cucinare stasera</button>
+        <button class="chip" type="button" disabled>Aiutami a organizzare la mia giornata</button>
+        <button class="chip" type="button" disabled>Scrivimi una storia breve</button>
       </div>
     </section>
   </div>
 
   <div class="composer-wrap">
     <form class="composer" id="form">
-      <textarea id="input" rows="1" placeholder="Scrivi un messaggio alla tua AI…" aria-label="Scrivi un messaggio"></textarea>
-      <button class="send" id="sendBtn" type="submit" aria-label="Invia messaggio">
+      <textarea id="input" rows="1" placeholder="Accedi con Google per scrivere…" aria-label="Scrivi un messaggio" disabled></textarea>
+      <button class="send" id="sendBtn" type="submit" aria-label="Invia messaggio" disabled>
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
       </button>
     </form>
-    <div class="hint">La tua AI usa Google Gemini (gemini-2.5-flash). Può sbagliare: verifica le informazioni importanti.</div>
+    <div class="hint">Accesso con Google obbligatorio. La tua AI usa Google Gemini (gemini-2.5-flash). Può sbagliare: verifica le informazioni importanti.</div>
   </div>
 </main>
 
 <script>
 (function(){
-  // Versione Vercel aperta: NESSUNA chiave API nel browser e nessun
-  // codice di sblocco. La chiave Gemini vive solo come variabile
-  // d'ambiente sul server Vercel (GEMINI_API_KEY) e non compare mai
-  // in questo file. Il browser chiama solo /api/chat con i messaggi.
+  // Versione Vercel con accesso obbligatorio con Google.
+  // NESSUNA chiave API nel browser e nessun codice di sblocco.
+  // La chiave Gemini vive solo come variabile d'ambiente sul server
+  // Vercel (GEMINI_API_KEY) e non compare mai in questo file.
+  // Il browser chiama solo /api/chat con i messaggi e con l'idToken
+  // Google, che vive SOLO in memoria in questa scheda: non viene
+  // mai salvato in localStorage/sessionStorage e non viene mai
+  // mostrato in chiaro. Il server verifica l'idToken con Google
+  // prima di chiamare Gemini. Il GOOGLE_CLIENT_ID pubblico arriva
+  // da /api/config (solo quello, nessun segreto).
   var history = []; // {role:'user'|'model', text}
   var busy = false;
+  var idToken = null; // solo in memoria, mai salvato
+  var googleUser = null; // {name, email, picture} — mai il token
+  var googleClientId = "";
+  var googleReady = false;
 
   var chatEl = document.getElementById('chat');
   var welcomeEl = document.getElementById('welcome');
   var form = document.getElementById('form');
   var input = document.getElementById('input');
   var sendBtn = document.getElementById('sendBtn');
+  var statusText = document.getElementById('statusText');
+  var statusDot = document.getElementById('statusDot');
+  var loginPanel = document.getElementById('loginPanel');
+  var loginStatus = document.getElementById('loginStatus');
+  var googleBtnEl = document.getElementById('googleSignInBtn');
+  var userChip = document.getElementById('userChip');
+  var userAvatar = document.getElementById('userAvatar');
+  var userName = document.getElementById('userName');
+  var logoutBtn = document.getElementById('logoutBtn');
+
+  function setLockedUI(reason){
+    idToken = null; googleUser = null;
+    input.disabled = true; sendBtn.disabled = true;
+    input.placeholder = "Accedi con Google per scrivere…";
+    document.querySelectorAll('.chip').forEach(function(c){ c.disabled = true; });
+    if(loginPanel) loginPanel.style.display = "block";
+    if(userChip) userChip.classList.remove("show");
+    if(logoutBtn) logoutBtn.style.display = "none";
+    if(statusText) statusText.textContent = "Bloccata · accedi con Google";
+    if(statusDot) statusDot.style.background = "var(--warning)";
+    if(reason && loginStatus){ loginStatus.textContent = reason; loginStatus.classList.add("error"); }
+  }
+  function setUnlockedUI(){
+    input.disabled = false; sendBtn.disabled = false;
+    input.placeholder = "Scrivi un messaggio alla tua AI…";
+    document.querySelectorAll('.chip').forEach(function(c){ c.disabled = false; });
+    if(loginPanel) loginPanel.style.display = "none";
+    if(statusText) statusText.textContent = "Accesso effettuato · Gemini";
+    if(statusDot) statusDot.style.background = "var(--success)";
+    if(googleUser){
+      if(userName) userName.textContent = googleUser.name || googleUser.email || "Account Google";
+      if(userAvatar && googleUser.picture){ userAvatar.src = googleUser.picture; userAvatar.alt = ""; }
+      if(userChip) userChip.classList.add("show");
+      if(logoutBtn) logoutBtn.style.display = "";
+    }
+    input.focus();
+  }
+  function decodeJwtPayload(token){
+    try {
+      var parts = token.split(".");
+      if(parts.length !== 3) return null;
+      var b64 = parts[1].replace(/-/g, "+").replace(/_/g, "/");
+      while(b64.length % 4) b64 += "=";
+      var json = decodeURIComponent(atob(b64).split("").map(function(c){
+        return "%" + ("00" + c.charCodeAt(0).toString(16)).slice(-2);
+      }).join(""));
+      return JSON.parse(json);
+    } catch(e){ return null; }
+  }
+  function handleCredentialResponse(response){
+    var token = response && response.credential ? String(response.credential) : "";
+    if(!token){ setLockedUI("Accesso non riuscito. Riprova con il pulsante Accedi con Google."); return; }
+    var payload = decodeJwtPayload(token);
+    if(!payload || !payload.email){
+      setLockedUI("Accesso Google non valido. Riprova.");
+      return;
+    }
+    // Il token resta SOLO in memoria in questa scheda.
+    idToken = token;
+    googleUser = { name: payload.name || "", email: payload.email, picture: payload.picture || "" };
+    if(loginStatus){ loginStatus.textContent = ""; loginStatus.classList.remove("error"); }
+    setUnlockedUI();
+  }
+  function initGoogleSignIn(){
+    if(googleReady || !window.google || !window.google.accounts || !window.google.accounts.id) return;
+    if(!googleClientId) return;
+    try {
+      window.google.accounts.id.initialize({
+        client_id: googleClientId,
+        callback: handleCredentialResponse,
+        auto_select: false,
+        cancel_on_tap_outside: true
+      });
+      window.google.accounts.id.renderButton(googleBtnEl, {
+        theme: "outline", size: "large", text: "signin_with", shape: "rectangular", width: 320
+      });
+      googleReady = true;
+      if(loginStatus){ loginStatus.textContent = "Premi il pulsante per accedere con il tuo account Google."; loginStatus.classList.remove("error"); }
+    } catch(e){
+      if(loginStatus){ loginStatus.textContent = "Non riesco a caricare il pulsante di accesso Google. Ricarica la pagina."; loginStatus.classList.add("error"); }
+    }
+  }
+  async function loadGoogleConfig(){
+    try {
+      var res = await fetch("/api/config");
+      var data = null;
+      try { data = await res.json(); } catch(e){}
+      googleClientId = (data && data.clientId) ? String(data.clientId) : "";
+      if(!googleClientId){
+        if(loginStatus){ loginStatus.textContent = "Login Google non configurato: manca GOOGLE_CLIENT_ID su Vercel. Impostalo su Vercel e fai Redeploy."; loginStatus.classList.add("error"); }
+        return;
+      }
+      // Attendi che lo script Google Identity Services sia caricato.
+      var tries = 0;
+      var timer = setInterval(function(){
+        tries++;
+        if(window.google && window.google.accounts && window.google.accounts.id){
+          clearInterval(timer);
+          initGoogleSignIn();
+        } else if(tries > 50){
+          clearInterval(timer);
+          if(loginStatus){ loginStatus.textContent = "Non riesco a caricare Google Identity Services. Controlla la connessione e ricarica la pagina."; loginStatus.classList.add("error"); }
+        }
+      }, 100);
+    } catch(e){
+      if(loginStatus){ loginStatus.textContent = "Non riesco a contattare il server per il login Google. Riprova tra poco."; loginStatus.classList.add("error"); }
+    }
+  }
+  function logout(){
+    try {
+      if(window.google && window.google.accounts && window.google.accounts.id){
+        window.google.accounts.id.disableAutoSelect();
+      }
+    } catch(e){}
+    history = [];
+    chatEl.querySelectorAll('.msg').forEach(function(m){ m.remove(); });
+    if(welcomeEl){ welcomeEl.style.display = "block"; chatEl.prepend(welcomeEl); }
+    setLockedUI();
+    if(loginStatus){ loginStatus.textContent = "Sei uscito. Accedi di nuovo con Google per usare l'app."; loginStatus.classList.remove("error"); }
+    if(googleReady) initGoogleSignIn();
+  }
+  if(logoutBtn) logoutBtn.addEventListener('click', logout);
 
   function escapeHtml(s){
     return s.replace(/[&<>"']/g, function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]; });
@@ -207,10 +357,15 @@
   function removeTyping(){ var t=document.getElementById('typingRow'); if(t) t.remove(); }
 
   async function callServer(){
+    if(!idToken){
+      var lockErr = new Error("Devi accedere con Google per usare l'app.");
+      lockErr.status = 401; lockErr.apiMsg = "Devi accedere con Google per usare l'app.";
+      throw lockErr;
+    }
     var res = await fetch("/api/chat", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ messages: history })
+      body: JSON.stringify({ messages: history, idToken: idToken })
     });
     var data = null;
     try { data = await res.json(); } catch(e){}
@@ -227,6 +382,10 @@
 
   async function sendMessage(text){
     if(busy) return;
+    if(!idToken){
+      addMessage("ai", "**Accedi con Google per usare l'app**\n\nPremi il pulsante Accedi con Google qui sopra.", true);
+      return;
+    }
     var clean = (text || "").trim();
     if(!clean) return;
     busy = true; sendBtn.disabled = true;
@@ -241,10 +400,14 @@
     } catch(err){
       removeTyping();
       if(err.status === 429){ history.pop(); }
+      if(err.status === 401){
+        history.pop();
+        setLockedUI("Accesso Google scaduto o non valido. Accedi di nuovo con Google.");
+      }
       var detail = err.apiMsg || err.message || "Errore del server.";
       addMessage("ai", "**Non sono riuscita a rispondere**\n\n" + detail, true);
     } finally {
-      busy = false; sendBtn.disabled = false; input.focus();
+      busy = false; sendBtn.disabled = !idToken; if(idToken) input.focus();
     }
   }
 
@@ -267,10 +430,12 @@
     history = [];
     chatEl.querySelectorAll('.msg').forEach(function(m){ m.remove(); });
     if(welcomeEl){ welcomeEl.style.display = "block"; chatEl.prepend(welcomeEl); }
-    input.focus();
+    if(idToken) input.focus();
   });
 
-  input.focus();
+  // Stato iniziale: app bloccata finché non si accede con Google.
+  setLockedUI();
+  loadGoogleConfig();
 })();
 </script>
 </body>

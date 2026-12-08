@@ -1,1 +1,1 @@
-{"$schema":"https://openapi.vercel.sh/vercel.json","framework":null,"functions":{"api/chat.js":{"maxDuration":60}}}
+{"$schema":"https://openapi.vercel.sh/vercel.json","framework":null,"functions":{"api/chat.js":{"maxDuration":60},"api/config.js":{"maxDuration":30}}}
